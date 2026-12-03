@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Antena Score">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f7f8f9">
-<meta name="antena-score-build" content="202612030914">
+<meta name="antena-score-build" content="202612030951">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -169,7 +169,7 @@ body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:1
         <button class="btn" id="bUndo" title="Ctrl Z">↶</button><button class="btn" id="bRedo" title="Ctrl Mayús Z">↷</button>
       </div></div>
       <div class="tg"><label>Herramientas</label><div class="row tabs" id="tabs">
-        <button class="btn" data-tab="notas">Notas</button><button class="btn" data-tab="expr">Expresión</button><button class="btn" data-tab="texto">Texto</button><button class="btn" data-tab="comp">Compases</button><button class="btn" data-tab="vista">Vista</button>
+        <button class="btn" data-tab="notas">Notas</button><button class="btn" data-tab="expr">Expresión</button><button class="btn" data-tab="texto">Texto</button><button class="btn" data-tab="comp">Compases</button><button class="btn" data-tab="copy">Copiar</button><button class="btn" data-tab="vista">Vista</button>
       </div></div>
       <span class="sep"></span>
       <div class="tg" data-g="notas"><label>Figura</label><div class="row" id="durRow"></div></div>
@@ -213,6 +213,16 @@ body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:1
       </div></div>
       <div class="tg" data-g="comp"><label>En este compás</label><div class="row">
         <button class="btn" id="bTK" title="Cambio de compás o de armadura desde el compás seleccionado">Cambio de compás / armadura</button>
+      </div></div>
+      <div class="tg" data-g="copy"><label>Seleccionar</label><div class="row">
+        <button class="btn" id="bRange" title="Mayús + toque: extiende la selección hasta la nota que toques">Rango</button>
+        <button class="btn" id="bSelM" title="Selecciona el compás; cada toque agrega el siguiente">Compás</button>
+        <button class="btn" id="bAllParts" title="Copiar y pegar compases completos de todos los instrumentos">Todos los instrumentos</button>
+      </div></div>
+      <div class="tg" data-g="copy"><label>Portapapeles</label><div class="row">
+        <button class="btn" id="bCopy" title="Ctrl/⌘ C">Copiar</button><button class="btn" id="bCut" title="Ctrl/⌘ X">Cortar</button>
+        <button class="btn" id="bPaste" title="Ctrl/⌘ V: pega en la nota o compás seleccionado">Pegar</button>
+        <button class="btn" id="bRepeat" title="R: repite la selección justo después">Repetir</button>
       </div></div>
       <div class="tg" data-g="vista"><label>Vista</label><div class="row">
         <button class="btn" id="bZoomOut">−</button><button class="btn" id="bZoomIn">+</button>
@@ -789,6 +799,7 @@ const safeName = s => (s || 'partitura').replace(/[\\/:*?"<>|]+/g, '').trim().sl
 const $ = id => document.getElementById(id);
 let score, undoStack = [], redoStack = [];
 let sel = { pi:0, si:0, mi:0, ei:0 };
+let selRange = null, rangeMode = false, clipAll = false, clip = null;
 let mode = 'entry', curDur = 'q', curDot = 0, curTup = false, chordMode = false, zoom = 1, kbdOct = 4, palTab = 'notas', pendingSpan = null;
 let lastEntered = null, hits = null, renderErr = null;
 const caps = { db:null, user:null, downloads:null, assets:null, sample:null, uid:null };
@@ -861,11 +872,11 @@ function placeEvent(ev){
   let cap = capTicks(score, sel.mi);
   let list = curList();
   if(sel.ei < list.length){
-    ev.ch = list[sel.ei].ch; list[sel.ei] = ev; lastEntered = { pi:sel.pi, si:sel.si, mi:sel.mi, ei:sel.ei }; sel.ei++;
+    ev.ch = ev.ch || list[sel.ei].ch; list[sel.ei] = ev; lastEntered = { pi:sel.pi, si:sel.si, mi:sel.mi, ei:sel.ei }; sel.ei++;
   } else {
     const rem = cap - usedTicks(list);
     if(list.length && evTicks(ev) > rem + 0.01){ ensureMeasures(sel.mi + 2); sel.mi++; sel.ei = 0; list = curList(); cap = capTicks(score, sel.mi);
-      if(list.length){ ev.ch = list[0].ch; list[0] = ev; lastEntered = { pi:sel.pi, si:sel.si, mi:sel.mi, ei:0 }; sel.ei = 1; }
+      if(list.length){ ev.ch = ev.ch || list[0].ch; list[0] = ev; lastEntered = { pi:sel.pi, si:sel.si, mi:sel.mi, ei:0 }; sel.ei = 1; }
       else { list.push(ev); lastEntered = { pi:sel.pi, si:sel.si, mi:sel.mi, ei:0 }; sel.ei = 1; }
     } else { list.push(ev); lastEntered = { pi:sel.pi, si:sel.si, mi:sel.mi, ei:list.length-1 }; sel.ei = list.length; }
   }
@@ -918,7 +929,118 @@ function applyChord(){
   pushUndo(); e.ch = v; changed();
   if(mode === 'select') moveSel(1);
 }
+/* ---------- Selección de rango, copiar y pegar ---------- */
+const posLess = (a, b) => a.mi < b.mi || (a.mi === b.mi && a.ei < b.ei);
+function rangeInfo(){
+  if(!selRange) return null; const part = score.parts[selRange.pi]; if(!part || !part.staves[selRange.si]) return null;
+  let a = selRange.a, b = selRange.b; if(posLess(b, a)) [a, b] = [b, a];
+  const ms = part.staves[selRange.si].measures;
+  if(!ms[a.mi] || !ms[b.mi]) return null;
+  const whole = a.ei <= 0 && b.ei >= ms[b.mi].length - 1;
+  return { part, si: selRange.si, a, b, ms, whole };
+}
+function inRange(pi, si, mi, ei){
+  const R = rangeInfo(); if(!R) return false;
+  if(!(clipAll && R.whole) && (pi !== selRange.pi || si !== selRange.si)) return false;
+  const p = { mi, ei }; return !posLess(p, R.a) && !posLess(R.b, p);
+}
+function measureInRange(pi, si, mi){
+  const R = rangeInfo(); if(!R || mi < R.a.mi || mi > R.b.mi) return false;
+  return (clipAll && R.whole) || (pi === selRange.pi && si === selRange.si);
+}
+function clearRange(){ if(selRange){ selRange = null; } }
+function selectMeasureBtn(){
+  if(!score.parts.length) return;
+  if(mode !== 'select') setMode('select');
+  const R = rangeInfo();
+  if(R && R.whole && R.part === curPart() && R.si === sel.si && sel.mi === R.b.mi && R.b.mi < score.measures - 1){
+    const nm = R.b.mi + 1; selRange.a = R.a; selRange.b = { mi: nm, ei: Math.max(0, curList(nm).length - 1) }; sel.mi = nm; sel.ei = 0;
+  } else {
+    selRange = { pi: sel.pi, si: sel.si, a: { mi: sel.mi, ei: 0 }, b: { mi: sel.mi, ei: Math.max(0, curList().length - 1) } }; sel.ei = 0;
+  }
+  render(); renderStatus(); renderPalette();
+}
+const cloneJ = x => JSON.parse(JSON.stringify(x));
+function spansWithin(part, si, ids){ return (part.spans || []).filter(sp => sp.si === si && ids.has(sp.a) && ids.has(sp.b)).map(sp => ({ t: sp.t, a: sp.a, b: sp.b })); }
+function doCopy(cut){
+  if(!score.parts.length) return;
+  const R = rangeInfo();
+  if(clipAll){
+    const m0 = R ? R.a.mi : sel.mi, m1 = R ? R.b.mi : sel.mi;
+    clip = { kind: 'all', n: m1 - m0 + 1, parts: score.parts.map(p => ({ staves: p.staves.map(st => cloneJ(st.measures.slice(m0, m1 + 1))),
+      spans: p.staves.flatMap((st, si) => { const ids = new Set(st.measures.slice(m0, m1 + 1).flat().map(e => e.id)); return spansWithin(p, si, ids).map(x => Object.assign(x, { si })); }) })) };
+    if(cut){ pushUndo(); score.parts.forEach(p => p.staves.forEach(st => { for(let m = m0; m <= m1; m++) st.measures[m] = []; })); changed(); }
+    toast((cut ? 'Cortado' : 'Copiado') + ': ' + clip.n + (clip.n === 1 ? ' compás' : ' compases') + ' de todos los instrumentos');
+  } else if(R && R.whole){
+    const ms = R.ms.slice(R.a.mi, R.b.mi + 1);
+    clip = { kind: 'measures', measures: cloneJ(ms), spans: spansWithin(R.part, R.si, new Set(ms.flat().map(e => e.id))) };
+    if(cut){ pushUndo(); for(let m = R.a.mi; m <= R.b.mi; m++) R.ms[m] = []; changed(); }
+    toast((cut ? 'Cortado' : 'Copiado') + ': ' + ms.length + (ms.length === 1 ? ' compás' : ' compases'));
+  } else {
+    let evs = [];
+    if(R){ for(let m = R.a.mi; m <= R.b.mi; m++){ const l = R.ms[m]; const i0 = m === R.a.mi ? R.a.ei : 0, i1 = m === R.b.mi ? R.b.ei : l.length - 1; for(let i = i0; i <= i1 && i < l.length; i++) evs.push(l[i]); } }
+    else { const e = mode === 'select' ? selEvent() : targetEvent(); if(e) evs = [e]; }
+    if(!evs.length){ toast('Selecciona primero lo que quieres copiar'); return; }
+    const part = R ? R.part : curPart(), si = R ? R.si : sel.si;
+    clip = { kind: 'notes', events: cloneJ(evs), spans: spansWithin(part, si, new Set(evs.map(e => e.id))) };
+    if(cut){ pushUndo(); evs.forEach(e => { e.r = true; e.p = []; e.tie = false; e.ly = []; }); changed(); }
+    toast((cut ? 'Cortado' : 'Copiado') + ': ' + evs.length + (evs.length === 1 ? ' nota' : ' notas'));
+  }
+  lsSet('antena-score-clip', JSON.stringify(clip));
+}
+function reIdList(list, map){ return list.map(e => { const c = cloneJ(e); const nid = newId(); map[e.id] = nid; c.id = nid; return c; }); }
+function addSpans(part, spans, map, siOverride){ part.spans = part.spans || []; spans.forEach(sp => { if(map[sp.a] && map[sp.b]) part.spans.push({ t: sp.t, si: siOverride ?? sp.si, a: map[sp.a], b: map[sp.b] }); }); }
+function doPaste(){
+  if(!score.parts.length) return;
+  if(!clip){ try { clip = JSON.parse(lsGet('antena-score-clip') || 'null'); } catch(e){ clip = null; } }
+  if(!clip){ toast('No hay nada copiado'); return; }
+  const R = rangeInfo();
+  const startMi = R ? R.a.mi : sel.mi;
+  pushUndo();
+  if(clip.kind === 'all'){
+    ensureMeasures(startMi + clip.n);
+    score.parts.forEach((p, pi) => { const src = clip.parts[pi]; if(!src) return; const map = {};
+      p.staves.forEach((st, si) => { const s2 = src.staves[si]; if(!s2) return; s2.forEach((l, k) => { st.measures[startMi + k] = reIdList(l, map); }); });
+      addSpans(p, src.spans, map); });
+    selRange = { pi: sel.pi, si: sel.si, a: { mi: startMi, ei: 0 }, b: { mi: startMi + clip.n - 1, ei: Math.max(0, curList(startMi + clip.n - 1).length - 1) } };
+    sel.mi = startMi; sel.ei = 0;
+    toast('Pegado en el compás ' + (startMi + 1));
+  } else if(clip.kind === 'measures'){
+    const n = clip.measures.length; ensureMeasures(startMi + n);
+    const part = curPart(), st = part.staves[sel.si], map = {};
+    clip.measures.forEach((l, k) => { st.measures[startMi + k] = reIdList(l, map); });
+    addSpans(part, clip.spans, map, sel.si);
+    selRange = { pi: sel.pi, si: sel.si, a: { mi: startMi, ei: 0 }, b: { mi: startMi + n - 1, ei: Math.max(0, st.measures[startMi + n - 1].length - 1) } };
+    sel.mi = startMi; sel.ei = 0;
+    toast('Pegado en el compás ' + (startMi + 1));
+  } else {
+    if(R){ sel.mi = R.a.mi; sel.ei = R.a.ei; }
+    const part = curPart(), map = {}; const evs = reIdList(clip.events, map);
+    const start = { mi: sel.mi, ei: sel.ei };
+    evs.forEach(ev => placeEvent(ev));
+    addSpans(part, clip.spans, map, sel.si);
+    if(mode === 'select'){ const end = lastEntered; selRange = { pi: sel.pi, si: sel.si, a: start, b: { mi: end.mi, ei: end.ei } }; sel.mi = end.mi; sel.ei = end.ei; }
+    toast('Pegado: ' + evs.length + (evs.length === 1 ? ' nota' : ' notas'));
+  }
+  changed(); scrollToSel();
+}
+function doRepeat(){
+  if(!score.parts.length) return;
+  const R = rangeInfo();
+  doCopy(false); if(!clip) return;
+  if(clip.kind === 'all' || clip.kind === 'measures'){ const end = R ? R.b.mi : sel.mi; selRange = null; sel.mi = end + 1; sel.ei = 0; ensureMeasures(sel.mi + 1); }
+  else if(R){ selRange = null; sel.mi = R.b.mi; sel.ei = R.b.ei + 1; }
+  else { sel.ei = sel.ei + (mode === 'select' ? 1 : 0); }
+  doPaste();
+}
 function deleteSel(){
+  const R0 = rangeInfo();
+  if(R0 && mode === 'select'){
+    pushUndo();
+    if(R0.whole){ for(let m = R0.a.mi; m <= R0.b.mi; m++){ if(clipAll) score.parts.forEach(p => p.staves.forEach(st => st.measures[m] = [])); else R0.ms[m] = []; } }
+    else { for(let m = R0.a.mi; m <= R0.b.mi; m++){ const l = R0.ms[m]; const i0 = m === R0.a.mi ? R0.a.ei : 0, i1 = m === R0.b.mi ? R0.b.ei : l.length - 1; for(let i = i0; i <= i1 && i < l.length; i++){ l[i].r = true; l[i].p = []; l[i].tie = false; l[i].ly = []; } } }
+    selRange = null; sel.mi = R0.a.mi; sel.ei = 0; changed(); return;
+  }
   if(mode === 'select'){
     const l = curList(), e = selEvent(); if(!e) return; pushUndo();
     if(e.r) l.splice(sel.ei, 1); else { e.r = true; e.p = []; e.tie = false; }
@@ -929,6 +1051,7 @@ function deleteSel(){
   else if(sel.mi > 0){ sel.mi--; sel.ei = curList().length; changed(false); }
 }
 function moveSel(d){
+  selRange = null;
   const l = curList(), sm = mode === 'select';
   if(d > 0){
     if(sel.ei < l.length - (sm ? 1 : 0)) sel.ei++;
@@ -1043,7 +1166,7 @@ function openTimeKey(){
     body.appendChild(row);
   });
 }
-function setMode(m){ if(m !== mode) pendingSpan = null; mode = m; if(m === 'select'){ const l = curList(); if(sel.ei >= l.length) sel.ei = Math.max(0, l.length-1); } renderPalette(); render(); renderStatus(); }
+function setMode(m){ if(m !== mode){ pendingSpan = null; selRange = null; } mode = m; if(m === 'select'){ const l = curList(); if(sel.ei >= l.length) sel.ei = Math.max(0, l.length-1); } renderPalette(); render(); renderStatus(); }
 
 /* ---------- Guardado ---------- */
 let saveTimer = null, cloudTimer = null;
@@ -1256,7 +1379,7 @@ function drawPage(host, L, page, pageIdx, opt){
             if(e.dot){ try { VF.Dot.buildAndAttach([n], { all: true }); } catch(_){ try { n.addDotToAll(); } catch(__){} } }
             if(e.tech){ const an = new VF.Annotation(e.tech + '.'); an.setFont('Times New Roman', 13, 'italic'); an.setVerticalJustification(VF.Annotation.VerticalJustify.TOP); addMod(n, an); }
             if(e.ch){ const an = new VF.Annotation(chordPretty(e.ch, opt.plain)); an.setFont('Arial', 15, 'bold'); an.setVerticalJustification(VF.Annotation.VerticalJustify.TOP); addMod(n, an); }
-            const isSel = opt.screen && sel.pi === s.pi && sel.si === s.si && sel.mi === col.m && sel.ei === ei && mode === 'select';
+            const isSel = opt.screen && mode === 'select' && ((sel.pi === s.pi && sel.si === s.si && sel.mi === col.m && sel.ei === ei) || inRange(s.pi, s.si, col.m, ei));
             const isPend = opt.screen && pendingSpan && pendingSpan.a === e.id;
             if(isSel || isPend) n.setStyle({ fillStyle: isPend && !isSel ? '#c96f1c' : '#1f6feb', strokeStyle: isPend && !isSel ? '#c96f1c' : '#1f6feb' });
             n.__ev = e; n.__ei = ei;
@@ -1289,7 +1412,10 @@ function drawPage(host, L, page, pageIdx, opt){
       noteSets.forEach(ns => ns.notes.forEach(n => { if(n.__ev){ let x = 0; try { x = n.getAbsoluteX(); } catch(_){} rendered[ns.k].push({ m: col.m, ei: n.__ei, note: n, ev: n.__ev, x }); } }));
       L.slots.forEach((s, k) => { if(s.grand && s.si === 0 && staves[k+1]){ try { new VF.StaveConnector(staves[k], staves[k+1]).setType(CT.SINGLE_RIGHT ?? 'singleRight').setContext(ctx).draw(); } catch(_){} } });
       sysHit.cols.push({ m: col.m, x0: col.x, x1: col.x + col.w, sx, fif: L.slots.map(s => wf(I.fifths, s)) });
-      if(opt.screen){
+      if(opt.screen && selRange && mode === 'select'){
+        L.slots.forEach((s, k) => { if(!measureInRange(s.pi, s.si, col.m)) return; const top = staves[k].getYForLine(0); ctx.save(); ctx.setFillStyle('rgba(31,111,235,0.10)'); ctx.fillRect(col.x, top - 6, col.w, 52); ctx.restore(); });
+      }
+      if(opt.screen && !selRange){
         L.slots.forEach((s, k) => {
           if(s.pi !== sel.pi || s.si !== sel.si || col.m !== sel.mi) return;
           const top = staves[k].getYForLine(0);
@@ -1466,13 +1592,22 @@ function onScoreTap(evt){
     else enterPitch(conc);
     return;
   }
+  const prevSel = { pi: sel.pi, si: sel.si, mi: sel.mi, ei: sel.ei };
   let best = -1, bd = 1e9;
   notes.forEach((n, i) => { const d = Math.abs(n.x + 6 - p.x); if(d < bd){ bd = d; best = i; } });
   sel.ei = best >= 0 && bd < 40 ? notes[best].ei : (notes.length && p.x > notes[notes.length-1].x ? notes[notes.length-1].ei : 0);
   if(!notes.length) sel.ei = 0;
+  if(rangeMode || evt.shiftKey){
+    const anchor = selRange && selRange.pi === slot.pi && selRange.si === slot.si ? selRange.a : (prevSel.pi === slot.pi && prevSel.si === slot.si ? { mi: prevSel.mi, ei: prevSel.ei } : null);
+    if(anchor){
+      const l = curList(); let b = { mi: sel.mi, ei: sel.ei };
+      if(!notes.length || bd >= 40){ b = posLess(b, anchor) ? { mi: sel.mi, ei: 0 } : { mi: sel.mi, ei: Math.max(0, l.length - 1) }; }
+      selRange = { pi: slot.pi, si: slot.si, a: anchor, b };
+    } else selRange = null;
+  } else selRange = null;
   const e = selEvent(); if(e && !e.r) audition(part, e.p, 0.4);
   if(e) $('chordIn').value = e.ch || '';
-  render(); renderStatus();
+  render(); renderStatus(); renderPalette();
 }
 function scrollToSel(){
   if(!hits || !screenSvg) return;
@@ -1834,7 +1969,7 @@ function openLibrary(){
 function openHelp(){
   openSheet('Cómo se escribe', body => {
     body.appendChild(el('p', { cls:'note', text:'En modo Escribir (azul), toca el pentagrama a la altura de la nota, usa las letras Do–Si o el teclado de piano. La nota entra con la figura activa y el cursor avanza. Para editar, cambia a Seleccionar y toca una nota. Las notas en rojo están fuera del registro del instrumento; en armónica, una × indica que esa nota no sale en esa armónica.' }));
-    const k = [['T','Tresillo'],['S','Ligado: en Seleccionar va a la nota siguiente y cada S lo alarga; en Escribir se alarga mientras escribes y otra S lo termina'],['< >','Crescendo / diminuendo (igual que el ligado)'],['Ctrl/⌘ L','Letra: escribe la sílaba; espacio pasa a la siguiente nota, - la separa con guion'],['N','Alternar Escribir / Seleccionar'],['A–G','Nota (Mayús agrega al acorde)'],['7 6 5 4 3 2','Redonda … fusa (como MuseScore)'],['.','Puntillo'],['0','Silencio'],['+','Ligadura (al escribir agrega la misma nota ligada)'],['↑ ↓','Semitono'],['Mayús ↑ ↓  o  Ctrl/⌘ ↑ ↓','Octava'],['← →','Mover cursor'],['Alt ↑ ↓','Cambiar de pentagrama'],['Supr / ⌫','Borrar'],['Ctrl/⌘ K','Cifrado'],['Espacio','Reproducir / detener'],['Ctrl/⌘ Z','Deshacer']];
+    const k = [['T','Tresillo'],['Ctrl/⌘ C · X · V','Copiar, cortar, pegar'],['R','Repetir la selección'],['Mayús + toque','Seleccionar un rango de notas'],['S','Ligado: en Seleccionar va a la nota siguiente y cada S lo alarga; en Escribir se alarga mientras escribes y otra S lo termina'],['< >','Crescendo / diminuendo (igual que el ligado)'],['Ctrl/⌘ L','Letra: escribe la sílaba; espacio pasa a la siguiente nota, - la separa con guion'],['N','Alternar Escribir / Seleccionar'],['A–G','Nota (Mayús agrega al acorde)'],['7 6 5 4 3 2','Redonda … fusa (como MuseScore)'],['.','Puntillo'],['0','Silencio'],['+','Ligadura (al escribir agrega la misma nota ligada)'],['↑ ↓','Semitono'],['Mayús ↑ ↓  o  Ctrl/⌘ ↑ ↓','Octava'],['← →','Mover cursor'],['Alt ↑ ↓','Cambiar de pentagrama'],['Supr / ⌫','Borrar'],['Ctrl/⌘ K','Cifrado'],['Espacio','Reproducir / detener'],['Ctrl/⌘ Z','Deshacer']];
     body.appendChild(el('div', { cls:'keys-help' }, k.map(([a,b]) => el('div', {}, el('kbd', { text:a }), ' ' + b))));
     body.appendChild(el('p', { cls:'note', text:'Herramientas por pestaña: Notas (figuras, tresillo, alteraciones), Expresión (dinámicas, ligado de expresión, crescendo y diminuendo: toca la primera nota, el botón, la última nota y el botón otra vez), Texto (cifrado y letra: escribe la sílaba y pulsa espacio para pasar a la siguiente nota, o guion para separar sílabas), Compases (agregar, insertar, cambio de compás o armadura desde el compás seleccionado).' }));
     body.appendChild(el('p', { cls:'note', text:'Tablatura de armónica diatónica: 4 = soplado, -4 = aspirado, \' = bend de medio tono (\'\' un tono), o = overblow/overdraw. Cromática: < = con botón (slide).' }));
@@ -2390,6 +2525,7 @@ function renderPalette(){
   document.querySelectorAll('#durRow .btn').forEach(b => b.classList.toggle('on', b.dataset.dur === curDur));
   $('bDot').classList.toggle('on', !!curDot);
   document.querySelectorAll('#tabs .btn').forEach(b => b.classList.toggle('on', b.dataset.tab === palTab));
+  $('bRange').classList.toggle('on', rangeMode); $('bAllParts').classList.toggle('on', clipAll);
   document.querySelectorAll('[data-g]').forEach(g => g.hidden = g.dataset.g !== palTab);
   const se = score && score.parts.length && mode === 'select' ? selEvent() : null;
   $('bTup').classList.toggle('on', se ? !!se.tu : curTup);
@@ -2423,6 +2559,9 @@ function renderStatus(){
     if(shown.ly && shown.ly.length) t += ' · “' + shown.ly.filter(Boolean).join(' / ') + '”';
     s.appendChild(el('span', { text: (mode === 'select' ? 'Selección: ' : 'Última: ') + t }));
   }
+  const RS = rangeInfo();
+  if(RS && mode === 'select'){ let n = 0; for(let m = RS.a.mi; m <= RS.b.mi; m++){ const l = RS.ms[m]; const i0 = m === RS.a.mi ? RS.a.ei : 0, i1 = m === RS.b.mi ? RS.b.ei : l.length - 1; n += Math.max(0, Math.min(i1, l.length - 1) - i0 + 1); }
+    s.appendChild(el('span', { style:'color:var(--sel);font-weight:600', text: RS.whole ? ('Seleccionados: compases ' + (RS.a.mi + 1) + (RS.b.mi > RS.a.mi ? '–' + (RS.b.mi + 1) : '') + (clipAll ? ' · todos los instrumentos' : '')) : ('Seleccionadas: ' + n + ' notas') })); }
   const used = usedTicks(curList()), cap = capTicks(score, sel.mi);
   if(pendingSpan) s.appendChild(el('span', { style:'color:var(--accent);font-weight:600', text: SPAN_NAME[pendingSpan.t] + ' en curso: se alarga con cada nota (toca el botón para terminar)' }));
   if(used > cap + 0.01) s.appendChild(el('span', { style:'color:var(--danger)', text:'Este compás tiene tiempo de más' }));
@@ -2461,6 +2600,10 @@ function wire(){
   document.querySelectorAll('#tabs .btn').forEach(b => b.onclick = () => { palTab = b.dataset.tab; lsSet('antena-score-tab', palTab); renderPalette(); });
   document.querySelectorAll('[data-span]').forEach(b => b.onclick = () => spanTool(b.dataset.span));
   $('bTK').onclick = openTimeKey;
+  $('bRange').onclick = () => { rangeMode = !rangeMode; if(rangeMode && mode !== 'select') setMode('select'); renderPalette(); toast(rangeMode ? 'Rango: toca la primera nota y luego la última' : 'Rango desactivado'); };
+  $('bSelM').onclick = selectMeasureBtn;
+  $('bAllParts').onclick = () => { clipAll = !clipAll; renderPalette(); render(); renderStatus(); };
+  $('bCopy').onclick = () => doCopy(false); $('bCut').onclick = () => doCopy(true); $('bPaste').onclick = doPaste; $('bRepeat').onclick = doRepeat;
   $('bLy').onclick = () => applyLyric(true);
   $('lyIn').addEventListener('focus', lyricFocus);
   $('lyV').addEventListener('change', showLyricHint);
@@ -2520,6 +2663,9 @@ function onKey(e){
   if(mod && (k === 'k' || k === 'K')){ e.preventDefault(); palTab = 'texto'; renderPalette(); $('chordIn').focus(); return; }
   if(mod && (k === 'l' || k === 'L')){ e.preventDefault(); palTab = 'texto'; renderPalette(); $('lyIn').focus(); return; }
   if(mod && k === 's'){ e.preventDefault(); saveToLibrary(false); return; }
+  if(mod && (k === 'c' || k === 'C')){ e.preventDefault(); doCopy(false); return; }
+  if(mod && (k === 'x' || k === 'X')){ e.preventDefault(); doCopy(true); return; }
+  if(mod && (k === 'v' || k === 'V')){ e.preventDefault(); doPaste(); return; }
   if(mod && k === 'ArrowUp'){ e.preventDefault(); shiftOct(1); return; }
   if(mod && k === 'ArrowDown'){ e.preventDefault(); shiftOct(-1); return; }
   if(mod) return;
@@ -2536,11 +2682,12 @@ function onKey(e){
     case '0': e.preventDefault(); enterRest(); break;
     case '+': case '=': e.preventDefault(); toggleTie(); break;
     case 't': case 'T': e.preventDefault(); toggleTup(); break;
+    case 'r': case 'R': e.preventDefault(); doRepeat(); break;
     case 's': case 'S': e.preventDefault(); spanTool('slur'); break;
     case '<': e.preventDefault(); spanTool('cresc'); break;
     case '>': e.preventDefault(); spanTool('dim'); break;
     case 'n': case 'N': e.preventDefault(); setMode(mode === 'entry' ? 'select' : 'entry'); break;
-    case 'Escape': if(pendingSpan){ pendingSpan = null; renderPalette(); renderStatus(); } else setMode('select'); break;
+    case 'Escape': if(selRange){ selRange = null; render(); renderStatus(); } else if(pendingSpan){ pendingSpan = null; renderPalette(); renderStatus(); } else setMode('select'); break;
     case 'ArrowUp': e.preventDefault(); shiftSemis(1); break;
     case 'ArrowDown': e.preventDefault(); shiftSemis(-1); break;
     case 'ArrowLeft': e.preventDefault(); moveSel(-1); break;
