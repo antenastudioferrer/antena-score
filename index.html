@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Antena Score">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f7f8f9">
-<meta name="antena-score-build" content="202612030951">
+<meta name="antena-score-build" content="202612030958">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -475,6 +475,37 @@ function tupletGroups(list){
   }
   return groups;
 }
+/* Silencios que completan un compás incompleto (como MuseScore) */
+function padRests(pos, cap, num, den){
+  const out = []; const compound = den === 8 && num % 3 === 0 && num > 3;
+  const cands = [[192,'w',0],[96,'h',0],[72,'q',1],[48,'q',0],[36,'8',1],[24,'8',0],[12,'16',0],[6,'32',0]];
+  let guard = 0;
+  if(compound){
+    while(cap - pos > 0.01 && guard++ < 64){
+      const rem = cap - pos;
+      if(Math.abs(pos % 72) < 0.01 && rem >= 72 - 0.01){ out.push({ d:'q', dot:1, t:72 }); pos += 72; continue; }
+      const gap = Math.min(rem, Math.ceil((pos + 0.01) / 72) * 72 - pos); let pick = null;
+      for(const t of [48, 24, 12, 6]){ if(t <= gap + 0.01 && (Math.abs(pos % t) < 0.01 || (t === 48 && Math.abs(pos % 24) < 0.01))){ pick = t; break; } }
+      if(!pick) break;
+      out.push({ d: { 48:'q', 24:'8', 12:'16', 6:'32' }[pick], dot: 0, t: pick }); pos += pick;
+    }
+    return out;
+  }
+  while(cap - pos > 0.01 && guard++ < 64){
+    const rem = cap - pos; let pick = null;
+    for(const [t, d, dot] of cands){
+      if(t > rem + 0.01) continue;
+      if(dot && !compound) continue;
+      if(t === 192 && !(pos < 0.01 && Math.abs(cap - 192) < 0.01)) continue;
+      const unit = compound && t >= 72 ? 72 : t;
+      if(Math.abs(pos % unit) > 0.01 && Math.abs(pos % unit - unit) > 0.01) continue;
+      pick = [t, d, dot]; break;
+    }
+    if(!pick) break;
+    out.push({ d: pick[1], dot: pick[2], t: pick[0] }); pos += pick[0];
+  }
+  return out;
+}
 const DYNS = ['ppp','pp','p','mp','mf','f','ff','fff','sfz','sf','fp','rfz'];
 const DYN_VEL = { ppp:.22, pp:.32, p:.45, mp:.58, mf:.7, f:.82, ff:.92, fff:1, sfz:.95, sf:.95, fp:.85, rfz:.9 };
 function migrateScore(sc){
@@ -657,7 +688,7 @@ function scoreToMusicXML(sc, partIdx){
         const evs = st.measures[m] || [];
         const staffTag = p.staves.length > 1 ? `<staff>${si+1}</staff>` : '';
         const voice = `<voice>${si*4+1}</voice>`;
-        if(si > 0){ const prev = p.staves[si-1].measures[m] || []; x += `<backup><duration>${dd(prev.length ? usedTicks(prev) : I.cap)}</duration></backup>`; }
+        if(si > 0){ const prev = p.staves[si-1].measures[m] || []; x += `<backup><duration>${dd(Math.max(usedTicks(prev), I.cap))}</duration></backup>`; }
         if(!evs.length){ x += `<note><rest measure="yes"/><duration>${dd(I.cap)}</duration>${voice}${staffTag}</note>`; return; }
         const tS = {}, tE = {}; tupletGroups(evs).forEach(g => { tS[g[0]] = g; tE[g[1]] = g; });
         evs.forEach((e, ei) => {
@@ -694,6 +725,8 @@ function scoreToMusicXML(sc, partIdx){
           }
           (spB[e.id] || []).filter(s => s.si === si && s.t !== 'slur').forEach(() => { x += `<direction placement="below"><direction-type><wedge type="stop"/></direction-type>${staffTag}</direction>`; });
         });
+        const used = usedTicks(evs);
+        if(used < I.cap - 0.01){ padRests(used, I.cap, I.num, I.den).forEach(r => { x += `<note><rest/><duration>${dd(r.t)}</duration>${voice}<type>${XML_TYPE[r.d]}</type>${r.dot ? '<dot/>' : ''}${staffTag}</note>`; }); tieOpen[si].clear(); }
       });
       if(m === sc.measures-1) x += '<barline location="right"><bar-style>light-heavy</bar-style></barline>';
       x += '</measure>\n';
@@ -1385,6 +1418,7 @@ function drawPage(host, L, page, pageIdx, opt){
             n.__ev = e; n.__ei = ei;
             notes.push(n);
           });
+          if(list.length){ const used = usedTicks(list); if(used < I.cap - 0.01) padRests(used, I.cap, I.num, I.den).forEach(r => { const n = new VF.StaveNote({ clef: s.ci.clef, keys: [s.ci.rest], duration: r.d + (r.dot ? 'd' : '') + 'r' }); if(r.dot){ try { VF.Dot.buildAndAttach([n], { all: true }); } catch(_){ try { n.addDotToAll(); } catch(__){} } } n.__ev = null; notes.push(n); }); }
           const tups = [];
           if(list.length){ tupletGroups(list).forEach(g => { try { tups.push(new VF.Tuplet(notes.slice(g[0], g[1] + 1), { num_notes: g[2], notes_occupied: g[3], bracketed: true })); } catch(_){} }); }
           const voice = new VF.Voice({ num_beats: I.num, beat_value: I.den });
