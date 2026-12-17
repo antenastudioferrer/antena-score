@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Antena Score">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f7f8f9">
-<meta name="antena-score-build" content="202612030958">
+<meta name="antena-score-build" content="202612171417">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -118,6 +118,18 @@ body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:1
 .prow .tag{font:600 11px var(--f-label);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .note{font-size:13px;color:var(--muted);line-height:1.45;max-width:65ch}
 .exp{display:flex;flex-direction:column;gap:8px}
+.ar-wrap{display:flex;flex-wrap:wrap;gap:6px}
+.ar-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.ar-mode{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:14px/1.4 var(--f-ui);cursor:pointer}
+.ar-mode b{font:600 16px var(--f-label)}.ar-mode span{color:var(--muted)}
+.ar-mode.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);background:var(--accent-soft)}
+.ar-f{display:flex;flex-direction:column;gap:4px}
+.ar-inst{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.ar-cat{display:flex;flex-direction:column;gap:4px}
+.ar-row{display:flex;align-items:center;gap:6px}.ar-row .btn{min-width:40px;padding:0}
+.ar-nm{flex:1;min-width:0}.ar-row.on .ar-nm{font-weight:600;color:var(--accent)}
+.ar-n{width:26px;text-align:center;font:600 15px var(--f-label);font-variant-numeric:tabular-nums}
+.ar-notes{width:100%;min-height:72px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:16px var(--f-ui);padding:8px 10px;resize:vertical}
 .exp-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
 .exp-row .nm{flex:1 1 140px;font-weight:600;min-width:0}
 .lib{display:flex;flex-direction:column;gap:6px}
@@ -146,6 +158,7 @@ body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:1
       <button class="btn" id="bLib" title="Mis partituras">Partituras</button>
       <button class="btn" id="bNew">Nuevo</button>
       <button class="btn" id="bImport" title="Leer una foto o PDF de partitura">Importar</button>
+      <button class="btn" id="bArr" title="Crear un arreglo con Claude a partir de la melodía">Arreglista</button>
       <button class="btn" id="bInst">Instrumentos</button>
       <button class="btn" id="bProps">Ajustes</button>
       <button class="btn" id="bSounds">Sonidos</button>
@@ -155,6 +168,7 @@ body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:1
     <div class="grp">
       <button class="btn primary play" id="bPlay" aria-label="Reproducir">▶</button>
       <button class="btn" id="bStop" aria-label="Detener">■</button>
+      <button class="btn" id="bChordPlay" title="Escuchar los cifrados (acordes) junto con la melodía" aria-pressed="true">Cifrado</button>
       <span class="tempo" id="tempoLbl">♩ = 96</span>
       <button class="btn ghost" id="bHelp" aria-label="Atajos">?</button>
     </div>
@@ -195,11 +209,19 @@ body{background:var(--desk);color:var(--ink);font-family:var(--f-ui);font-size:1
       </div></div>
       <div class="tg" data-g="expr"><label>Articulación</label><div class="row">
         <button class="btn" data-art="a." title="Staccato">stacc.</button><button class="btn" data-art="a>" title="Acento">acento</button>
-        <button class="btn" data-art="a-" title="Tenuto">ten.</button><button class="btn" id="bTech" title="pizz. / arco">pizz/arco</button>
+        <button class="btn" data-art="a-" title="Tenuto">ten.</button><button class="btn" data-art="a@a" title="Calderón">calderón</button><button class="btn" id="bTrem" title="Trémolo / redoble: toca para cambiar 1, 2, 3 rayas o quitar">trémolo</button><button class="btn" id="bTech" title="pizz. / arco">pizz/arco</button>
       </div></div>
       <div class="tg" data-g="texto"><label>Cifrado</label><div class="row">
         <input class="chord-in" id="chordIn" placeholder="Cmaj7" aria-label="Cifrado del acorde" autocomplete="off" autocapitalize="off" spellcheck="false">
         <button class="btn" id="bChord">Poner</button>
+      </div></div>
+      <div class="tg" data-g="texto"><label>Texto</label><div class="row">
+        <input class="chord-in" id="txIn" style="width:150px" placeholder="Obligado tutti" aria-label="Texto sobre la nota" autocomplete="off" spellcheck="false">
+        <button class="btn" id="bTx">Poner</button>
+      </div></div>
+      <div class="tg" data-g="texto"><label>Ensayo</label><div class="row">
+        <input class="chord-in" id="mkIn" style="width:110px" placeholder="A, Solo 1…" aria-label="Marca de ensayo del compás" autocomplete="off" spellcheck="false">
+        <button class="btn" id="bMk">Poner</button>
       </div></div>
       <div class="tg" data-g="texto"><label>Letra</label><div class="row">
         <select class="chord-in" id="lyV" aria-label="Verso" style="width:72px"><option value="1">1ª</option><option value="2">2ª</option><option value="3">3ª</option><option value="4">4ª</option></select>
@@ -362,7 +384,7 @@ const CATS = [
   ['bass_v','Bajo','B.','bass',[40,64],[0,0],'voice',52]]],
  ['Percusión afinada', [
   ['vibes','Vibráfono','Vib.','treble',[53,89],[0,0],'vibes',11],
-  ['marimba','Marimba','Mar.','treble,bass',[45,96],[0,0],'marimba',12],
+  ['marimba','Marimba','Mar.','treble,bass',[36,96],[0,0],'marimba',12],
   ['xylo','Xilófono','Xil.','treble',[65,108],[-7,-12],'xylo',13],
   ['glock','Glockenspiel','Glk.','treble',[79,108],[-14,-24],'glock',9]]]
 ];
@@ -511,8 +533,9 @@ const DYN_VEL = { ppp:.22, pp:.32, p:.45, mp:.58, mf:.7, f:.82, ff:.92, fff:1, s
 function migrateScore(sc){
   sc.attrs = sc.attrs || {};
   sc.parts.forEach(p => { p.spans = p.spans || []; p.staves.forEach(st => st.measures.forEach(l => l.forEach(e => {
-    if(!e.id) e.id = newId(); if(!e.ly) e.ly = []; if(e.dyn == null) e.dyn = ''; if(e.tu === undefined) e.tu = null; if(!e.art) e.art = []; if(e.tech == null) e.tech = ''; if(e.ch == null) e.ch = '';
+    if(!e.id) e.id = newId(); if(!e.ly) e.ly = []; if(e.dyn == null) e.dyn = ''; if(e.tu === undefined) e.tu = null; if(!e.art) e.art = []; if(e.tech == null) e.tech = ''; if(e.ch == null) e.ch = ''; if(e.trem == null) e.trem = 0; if(e.tx == null) e.tx = '';
   }))); });
+  sc.marks = sc.marks || {};
   return sc;
 }
 function staffOrder(part, si){ const o = {}; let n = 0; part.staves[si].measures.forEach((l, m) => l.forEach(e => o[e.id] = { n: n++, m })); return o; }
@@ -634,13 +657,35 @@ const KIND = {'':'major','M':'major','maj':'major','m':'minor','min':'minor','-'
 
 /* ---------- MusicXML ---------- */
 const xmlEsc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const KIND_BASES = [['m7b5','half-diminished',[]],['ø','half-diminished',[]],['mmaj7','major-minor',[]],['m(maj7)','major-minor',[]],['maj13','major-13th',[]],['maj11','major-11th',[]],['maj9','major-ninth',[]],['maj7','major-seventh',[]],['M7','major-seventh',[]],['Δ','major-seventh',[]],
+ ['m13','minor-13th',[]],['m11','minor-11th',[]],['m9','minor-ninth',[]],['m7','minor-seventh',[]],['m6/9','minor-sixth',[[9,0,'add']]],['m69','minor-sixth',[[9,0,'add']]],['m6','minor-sixth',[]],['-7','minor-seventh',[]],
+ ['dim7','diminished-seventh',[]],['°7','diminished-seventh',[]],['dim','diminished',[]],['°','diminished',[]],['aug7','augmented-seventh',[]],['aug','augmented',[]],['+','augmented',[]],
+ ['13sus4','suspended-fourth',[[7,-1,'add'],[9,0,'add'],[13,0,'add']]],['9sus4','suspended-fourth',[[7,-1,'add'],[9,0,'add']]],['7sus4','suspended-fourth',[[7,-1,'add']]],['sus4','suspended-fourth',[]],['sus2','suspended-second',[]],['sus','suspended-fourth',[]],
+ ['6/9','major-sixth',[[9,0,'add']]],['69','major-sixth',[[9,0,'add']]],['13','dominant-13th',[]],['11','dominant-11th',[]],['9','dominant-ninth',[]],['7','dominant',[]],['6','major-sixth',[]],['m','minor',[]],['-','minor',[]],['5','power',[]],['','major',[]]];
+const KIND_HAS = { 'dominant-ninth':[9], 'major-ninth':[9], 'minor-ninth':[9], 'dominant-11th':[9,11], 'major-11th':[9,11], 'minor-11th':[9,11], 'dominant-13th':[9,11,13], 'major-13th':[9,11,13], 'minor-13th':[9,11,13] };
+function chordSpec(q){
+  q = (q || '').replace(/♭/g,'b').replace(/♯/g,'#').replace(/\s+/g,'');
+  const b = KIND_BASES.find(([k]) => q.startsWith(k)) || ['', 'major', []];
+  const deg = b[2].map(d => d.slice());
+  const rest = q.slice(b[0].length).replace(/[()]/g, ' ');
+  const re = /(add|no|omit)?\s*(b|#)?(\d{1,2})/g; let m;
+  while((m = re.exec(rest))){
+    const v = +m[3], a = m[2] === 'b' ? -1 : m[2] === '#' ? 1 : 0;
+    if(m[1] === 'no' || m[1] === 'omit'){ deg.push([v, 0, 'subtract']); continue; }
+    const has = v === 5 || (KIND_HAS[b[1]] || []).includes(v) || deg.some(d => d[0] === v);
+    if(has && a){ const i = deg.findIndex(d => d[0] === v); if(i >= 0) deg[i][1] = a; else deg.push([v, a, 'alter']); }
+    else if(!has) deg.push([v, a, 'add']);
+  }
+  return { kind: b[1], deg };
+}
 function harmonyXML(ch){
-  const m = /^([A-G])(b|#)?([^/]*)(?:\/([A-G])(b|#)?)?$/.exec(ch.trim());
+  const m = /^([A-G])(b|#)?(.*?)(?:\/([A-G])(b|#)?)?$/.exec(ch.trim());
   if(!m) return `<harmony><root><root-step>C</root-step></root><kind text="${xmlEsc(ch)}">none</kind></harmony>`;
   const alt = a => a==='b'?'<root-alter>-1</root-alter>':a==='#'?'<root-alter>1</root-alter>':'';
-  const kind = KIND[m[3]] || 'major';
-  let x = `<harmony><root><root-step>${m[1]}</root-step>${alt(m[2])}</root><kind text="${xmlEsc(m[3])}">${kind}</kind>`;
+  const sp = chordSpec(m[3]);
+  let x = `<harmony><root><root-step>${m[1]}</root-step>${alt(m[2])}</root><kind text="${xmlEsc(m[3])}">${sp.kind}</kind>`;
   if(m[4]) x += `<bass><bass-step>${m[4]}</bass-step>${m[5]==='b'?'<bass-alter>-1</bass-alter>':m[5]==='#'?'<bass-alter>1</bass-alter>':''}</bass>`;
+  sp.deg.forEach(d => { x += `<degree><degree-value>${d[0]}</degree-value><degree-alter>${d[1]}</degree-alter><degree-type>${d[2]}</degree-type></degree>`; });
   return x + '</harmony>';
 }
 function lyricsXML(e, state){
@@ -655,7 +700,7 @@ function lyricsXML(e, state){
 function scoreToMusicXML(sc, partIdx){
   const idx = partIdx || sc.parts.map((_,i)=>i);
   const info = measureInfo(sc), DV = 10, dd = t => Math.max(1, Math.round(t * DV));
-  let x = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="3.1">\n';
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">\n<score-partwise version="4.0">\n';
   x += `<work><work-title>${xmlEsc(sc.title)}</work-title></work>\n<identification>${sc.composer?`<creator type="composer">${xmlEsc(sc.composer)}</creator>`:''}<encoding><software>Antena Score</software></encoding></identification>\n<part-list>\n`;
   idx.forEach((pi,k) => { const p = sc.parts[pi], inst = INST[p.inst];
     x += `<score-part id="P${k+1}"><part-name>${xmlEsc(p.name)}</part-name><part-abbreviation>${xmlEsc(p.abbr)}</part-abbreviation><score-instrument id="P${k+1}-I1"><instrument-name>${xmlEsc(inst.name)}</instrument-name></score-instrument><midi-instrument id="P${k+1}-I1"><midi-channel>${midiChannel(k)+1}</midi-channel><midi-program>${inst.gm+1}</midi-program></midi-instrument></score-part>\n`; });
@@ -671,6 +716,7 @@ function scoreToMusicXML(sc, partIdx){
     for(let m=0; m<sc.measures; m++){
       const I = info[m];
       x += `<measure number="${m+1}">`;
+      if(m > 0 && (I.kc || I.tc)) x += '<barline location="left"><bar-style>light-light</bar-style></barline>';
       if(m === 0 || I.kc || I.tc){
         x += '<attributes>';
         if(m === 0) x += `<divisions>${TPQ*DV}</divisions>`;
@@ -684,6 +730,7 @@ function scoreToMusicXML(sc, partIdx){
         x += '</attributes>';
         if(m === 0 && k === 0) x += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${sc.tempo}</per-minute></metronome></direction-type><sound tempo="${sc.tempo}"/></direction>`;
       }
+      if(sc.marks && sc.marks[m] && (k === 0 || partIdx)) x += `<direction placement="above"><direction-type><rehearsal>${xmlEsc(sc.marks[m])}</rehearsal></direction-type></direction>`;
       p.staves.forEach((st,si) => {
         const evs = st.measures[m] || [];
         const staffTag = p.staves.length > 1 ? `<staff>${si+1}</staff>` : '';
@@ -694,12 +741,14 @@ function scoreToMusicXML(sc, partIdx){
         evs.forEach((e, ei) => {
           if(e.ch) x += harmonyXML(e.ch);
           if(e.tech) x += `<direction placement="above"><direction-type><words>${e.tech}.</words></direction-type>${staffTag}</direction>`;
+          if(e.tx) x += `<direction placement="above"><direction-type><words font-style="italic">${xmlEsc(e.tx)}</words></direction-type>${staffTag}</direction>`;
           if(e.dyn) x += `<direction placement="below"><direction-type><dynamics><${e.dyn}/></dynamics></direction-type>${staffTag}<sound dynamics="${Math.round(DYN_VEL[e.dyn]*127/0.9)}"/></direction>`;
           (spA[e.id] || []).filter(s => s.si === si && s.t !== 'slur').forEach(s => { x += `<direction placement="below"><direction-type><wedge type="${s.t === 'cresc' ? 'crescendo' : 'diminuendo'}"/></direction-type>${staffTag}</direction>`; });
           const dur = dd(evTicks(e));
           const tm = e.tu ? `<time-modification><actual-notes>${e.tu[0]}</actual-notes><normal-notes>${e.tu[1]}</normal-notes></time-modification>` : '';
           const typ = `<type>${XML_TYPE[e.d]}</type>${e.dot?'<dot/>':''}${tm}`;
           let tupN = ''; if(e.tu && tS[ei]) tupN += '<tuplet type="start" bracket="yes"/>'; if(e.tu && tE[ei]) tupN += '<tuplet type="stop"/>';
+          if(e.art.includes('a@a')) tupN += '<fermata type="upright"/>';
           let slN = '';
           (spB[e.id] || []).filter(s => s.si === si && s.t === 'slur').forEach(s => { const key = s.a + '>' + s.b, n = slurs[si][key]; if(n){ slN += `<slur type="stop" number="${n}"/>`; delete slurs[si][key]; } });
           (spA[e.id] || []).filter(s => s.si === si && s.t === 'slur').forEach(s => { const used = Object.values(slurs[si]); let n = 1; while(used.includes(n)) n++; slurs[si][s.a + '>' + s.b] = n; slN += `<slur type="start" number="${n}"/>`; });
@@ -716,7 +765,7 @@ function scoreToMusicXML(sc, partIdx){
               n += voice + typ + staffTag;
               let nots = '';
               if(stop) nots += '<tied type="stop"/>'; if(start) nots += '<tied type="start"/>';
-              if(j === 0){ nots += slN + tupN; if(e.art.length) nots += '<articulations>' + e.art.map(a => a==='a.'?'<staccato/>':a==='a>'?'<accent/>':'<tenuto/>').join('') + '</articulations>'; }
+              if(j === 0){ nots += slN + tupN; const ar = e.art.filter(a => a !== 'a@a'); if(ar.length) nots += '<articulations>' + ar.map(a => a==='a.'?'<staccato/>':a==='a>'?'<accent/>':'<tenuto/>').join('') + '</articulations>'; if(e.trem) nots += `<ornaments><tremolo type="single">${e.trem}</tremolo></ornaments>`; }
               if(nots) n += `<notations>${nots}</notations>`;
               if(j === 0){ n += lyricsXML(e, hyph[si]); if(inst.harm && p.showTab){ const t = harmTab(p, mid); if(t) n += `<lyric number="${nv+1}" name="tab"><syllabic>single</syllabic><text>${xmlEsc(t)}</text></lyric>`; } }
               x += n + '</note>';
@@ -761,6 +810,7 @@ function buildPlayEvents(sc){
         const mid = pMidi(pc);
         let n = open.get(mid);
         if(n){ n.dur = t + d - n.tick; }
+        else if(e.trem){ const stp = [0, 24, 12, 6][Math.min(3, e.trem)]; for(let k = 0; k < d - 0.01; k += stp){ out.push({ tick: t + k, dur: Math.min(stp, d - k), midi: mid, pi, vel: vel * (k ? 0.82 : 1), stacc: false, pizz }); } return; }
         else { n = { tick:t, dur: d, midi: mid, pi, vel, stacc: e.art.includes('a.'), pizz }; out.push(n); }
         if(e.tie) keep.set(mid, n);
       });
@@ -822,6 +872,10 @@ function makeZip(files){
   const all = [...chunks, ...central, end], total = all.reduce((s,c) => s + c.length, 0), out = new Uint8Array(total); let p = 0;
   all.forEach(c => { out.set(c, p); p += c.length; });
   return out;
+}
+function makeMXL(xml, name){
+  const container = '<?xml version="1.0" encoding="UTF-8"?>\n<container><rootfiles><rootfile full-path="' + name + '.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>\n';
+  return makeZip([{ name:'mimetype', data:'application/vnd.recordare.musicxml' }, { name:'META-INF/container.xml', data: container }, { name: name + '.musicxml', data: xml }]);
 }
 const safeName = s => (s || 'partitura').replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'partitura';
 /* ===================== FIN NÚCLEO ===================== */
@@ -955,6 +1009,17 @@ function toggleTie(){
 }
 function toggleArt(a){ mutateTarget(e => { const i = e.art.indexOf(a); if(i >= 0) e.art.splice(i,1); else e.art.push(a); }, false); }
 function cycleTech(){ mutateTarget(e => { e.tech = e.tech === '' ? 'pizz' : e.tech === 'pizz' ? 'arco' : ''; }, false); }
+function cycleTrem(){ mutateTarget(e => { if(!e.r) e.trem = ((e.trem || 0) + 1) % 4; }, false); }
+function applyText(){
+  const v = $('txIn').value.trim(); const e = targetEvent() || selEvent();
+  if(!e){ toast('Selecciona la nota donde va el texto'); return; }
+  pushUndo(); e.tx = v; changed();
+}
+function applyMark(){
+  const v = $('mkIn').value.trim(); const mi = targetLoc().mi;
+  pushUndo(); score.marks = score.marks || {}; if(v) score.marks[mi] = v.slice(0, 40); else delete score.marks[mi]; changed();
+  toast(v ? 'Marca de ensayo «' + v + '» en el compás ' + (mi + 1) : 'Marca de ensayo quitada del compás ' + (mi + 1));
+}
 function applyChord(){
   const v = $('chordIn').value.trim();
   const e = targetEvent() || selEvent();
@@ -1102,10 +1167,11 @@ function moveStaff(d){
   sel.pi = flat[i][0]; sel.si = flat[i][1]; sel.ei = Math.min(sel.ei, curList().length); render(); renderStatus();
 }
 function addMeasures(n){ pushUndo(); ensureMeasures(score.measures + n); changed(); }
-function insertMeasure(){ pushUndo(); score.parts.forEach(p => p.staves.forEach(st => st.measures.splice(sel.mi, 0, []))); shiftAttrs(score, sel.mi, 1); score.measures++; changed(); }
+function shiftMarks(sc, from, d){ const M = sc.marks || {}, out = {}; Object.keys(M).map(Number).forEach(k => { if(k < from) out[k] = M[k]; else if(d > 0) out[k + d] = M[k]; else if(k > from) out[k - 1] = M[k]; }); sc.marks = out; }
+function insertMeasure(){ pushUndo(); score.parts.forEach(p => p.staves.forEach(st => st.measures.splice(sel.mi, 0, []))); shiftAttrs(score, sel.mi, 1); shiftMarks(score, sel.mi, 1); score.measures++; changed(); }
 function deleteMeasure(){
   if(score.measures <= 1) return; pushUndo();
-  score.parts.forEach(p => p.staves.forEach(st => st.measures.splice(sel.mi, 1))); shiftAttrs(score, sel.mi, -1); score.measures--;
+  score.parts.forEach(p => p.staves.forEach(st => st.measures.splice(sel.mi, 1))); shiftAttrs(score, sel.mi, -1); shiftMarks(score, sel.mi, -1); score.measures--;
   sel.mi = Math.min(sel.mi, score.measures-1); sel.ei = 0; lastEntered = null; changed();
 }
 function targetLoc(){ return mode !== 'select' && lastEntered ? lastEntered : sel; }
@@ -1381,6 +1447,7 @@ function drawPage(host, L, page, pageIdx, opt){
           if(I.tc) st.addTimeSignature(tsStr);
         }
         if(col.m === sc.measures - 1 && BT.END !== undefined) st.setEndBarType(BT.END);
+        if(k === 0 && sc.marks && sc.marks[col.m]){ try { st.setSection(sc.marks[col.m], 0); } catch(e){} }
         st.setContext(ctx);
         return st;
       });
@@ -1407,10 +1474,12 @@ function drawPage(host, L, page, pageIdx, opt){
               const inst = s.inst;
               const oor = e.p.some(p => { const mm = pMidi(p); return inst.harm ? harmTab(s.part, mm) === null : (mm < inst.range[0] || mm > inst.range[1]); });
               if(oor && opt.screen) n.setStyle({ fillStyle: '#c0392b', strokeStyle: '#c0392b' });
-              e.art.forEach(a => { try { const ar = new VF.Articulation(a); const up = n.getStemDirection && n.getStemDirection() === 1; ar.setPosition(up ? VF.Modifier.Position.BELOW : VF.Modifier.Position.ABOVE); addMod(n, ar); } catch(_){} });
+              e.art.forEach(a => { try { const ar = new VF.Articulation(a); const up = n.getStemDirection && n.getStemDirection() === 1; ar.setPosition(a === 'a@a' || !up ? VF.Modifier.Position.ABOVE : VF.Modifier.Position.BELOW); addMod(n, ar); } catch(_){} });
+              if(e.trem){ try { addMod(n, new VF.Tremolo(Math.min(3, e.trem))); } catch(_){} }
             }
             if(e.dot){ try { VF.Dot.buildAndAttach([n], { all: true }); } catch(_){ try { n.addDotToAll(); } catch(__){} } }
             if(e.tech){ const an = new VF.Annotation(e.tech + '.'); an.setFont('Times New Roman', 13, 'italic'); an.setVerticalJustification(VF.Annotation.VerticalJustify.TOP); addMod(n, an); }
+            if(e.tx){ const an = new VF.Annotation(e.tx); an.setFont('Times New Roman', 12, 'italic'); an.setVerticalJustification(VF.Annotation.VerticalJustify.TOP); addMod(n, an); }
             if(e.ch){ const an = new VF.Annotation(chordPretty(e.ch, opt.plain)); an.setFont('Arial', 15, 'bold'); an.setVerticalJustification(VF.Annotation.VerticalJustify.TOP); addMod(n, an); }
             const isSel = opt.screen && mode === 'select' && ((sel.pi === s.pi && sel.si === s.si && sel.mi === col.m && sel.ei === ei) || inRange(s.pi, s.si, col.m, ei));
             const isPend = opt.screen && pendingSpan && pendingSpan.a === e.id;
@@ -1641,6 +1710,8 @@ function onScoreTap(evt){
   } else selRange = null;
   const e = selEvent(); if(e && !e.r) audition(part, e.p, 0.4);
   if(e) $('chordIn').value = e.ch || '';
+  if(e && $('txIn')) $('txIn').value = e.tx || '';
+  if($('mkIn') && score) $('mkIn').value = (score.marks || {})[sel.mi] || '';
   render(); renderStatus(); renderPalette();
 }
 function scrollToSel(){
@@ -1815,17 +1886,63 @@ function audition(part, pitches, len = 0.45){
   pitches.forEach(p => soundFor(part, { midi: pMidi(p), vel: 0.8, pizz: false }, t, len, master));
 }
 /* ---- Transporte ---- */
+/* ---- Sonido del cifrado ---- */
+const CH_INT = { major:[0,4,7], minor:[0,3,7], augmented:[0,4,8], diminished:[0,3,6], dominant:[0,4,7,10], 'major-seventh':[0,4,7,11], 'minor-seventh':[0,3,7,10], 'diminished-seventh':[0,3,6,9], 'augmented-seventh':[0,4,8,10], 'half-diminished':[0,3,6,10], 'major-minor':[0,3,7,11], 'major-sixth':[0,4,7,9], 'minor-sixth':[0,3,7,9], 'dominant-ninth':[0,4,7,10,14], 'major-ninth':[0,4,7,11,14], 'minor-ninth':[0,3,7,10,14], 'dominant-11th':[0,7,10,14,17], 'major-11th':[0,4,7,11,14,17], 'minor-11th':[0,3,7,10,14,17], 'dominant-13th':[0,4,10,14,21], 'major-13th':[0,4,11,14,21], 'minor-13th':[0,3,10,14,21], 'suspended-second':[0,2,7], 'suspended-fourth':[0,5,7], power:[0,7] };
+const CH_DEG = { 1:0, 2:2, 3:4, 4:5, 5:7, 6:9, 7:11, 9:14, 11:17, 13:21 };
+const CHORD_PART = { inst:'epiano', sound:'synth' };
+let chordPlay = lsGet('antena-chordplay') !== '0';
+function chordMidis(sym){
+  const m = /^([A-G])(b|#)?(.*?)(?:\/([A-G])(b|#)?)?$/.exec(String(sym || '').trim()); if(!m) return null;
+  const pcOf = (l, a) => mod(STEP_SEMI[STEP_NAMES.indexOf(l)] + (a === '#' ? 1 : a === 'b' ? -1 : 0), 12);
+  const root = pcOf(m[1], m[2]), sp = chordSpec(m[3]);
+  let iv = (CH_INT[sp.kind] || CH_INT.major).slice();
+  sp.deg.forEach(([v, a, ty]) => { const b = CH_DEG[v]; if(b == null) return; const same = x => mod(x, 12) === mod(b, 12);
+    if(ty === 'subtract'){ iv = iv.filter(x => !same(x)); return; }
+    if(ty === 'alter'){ const i = iv.findIndex(same); if(i >= 0) iv[i] = b + a; else iv.push(b + a); return; }
+    iv.push(b + a); });
+  const bass = m[4] ? pcOf(m[4], m[5]) : root;
+  let pcs = [...new Set(iv.map(x => mod(root + x, 12)))];
+  if(pcs.length > 3) pcs = pcs.filter(pc => pc !== bass);
+  if(pcs.length > 5) pcs = pcs.filter(pc => pc !== mod(root + 7, 12));
+  const upper = pcs.map(pc => 52 + mod(pc - 52, 12)).sort((a, b) => a - b);
+  return [40 + mod(bass - 40, 12), ...upper];
+}
+function chordPlayEvents(sc){
+  const info = measureInfo(sc); if(!info.length) return [];
+  const total = info[info.length - 1].start + info[info.length - 1].cap;
+  const marks = new Map();
+  sc.parts.forEach(p => p.staves.forEach(st => { for(let m = 0; m < sc.measures; m++){ let t = info[m].start; (st.measures[m] || []).forEach(e => { if(e.ch && !marks.has(t)) marks.set(t, e.ch); t += evTicks(e); }); } }));
+  const list = [...marks.entries()].sort((a, b) => a[0] - b[0]), out = [];
+  list.forEach(([t, sym], k) => {
+    const ms = chordMidis(sym); if(!ms) return;
+    const end = k + 1 < list.length ? list[k + 1][0] : total;
+    let a = t;
+    while(a < end - 0.5){
+      const mEnd = (info.find(I => I.start <= a && a < I.start + I.cap) || { start: a, cap: end - a });
+      const b = Math.min(end, mEnd.start + mEnd.cap);
+      ms.forEach((midi, j) => out.push({ tick: a, dur: Math.max(6, b - a - 2), midi, pi: -1, vel: j ? 0.36 : 0.44, stacc: false, pizz: false }));
+      a = b;
+    }
+  });
+  return out;
+}
+function setChordPlay(on){
+  chordPlay = on; lsSet('antena-chordplay', on ? '1' : '0');
+  const b = $('bChordPlay'); if(b){ b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Cifrado ♪' : 'Cifrado'; }
+  if(play.chordGain && AC) play.chordGain.gain.setTargetAtTime(on ? 0.55 : 0, AC.currentTime, 0.02);
+}
 const play = { on:false, evs:[], i:0, t0:0, tick0:0, timer:null, raf:0, bus:null, gains:[], end:0 };
 function startPlayback(){
   if(!score.parts.length) return; if(!ensureAudio()){ toast('Este navegador no tiene audio web'); return; }
   stopPlayback();
   const info = measureInfo(score); play.info = info;
   play.tick0 = info[sel.mi] ? info[sel.mi].start : 0;
-  play.evs = buildPlayEvents(score).filter(n => n.tick >= play.tick0);
+  play.evs = buildPlayEvents(score).concat(chordPlayEvents(score)).filter(n => n.tick >= play.tick0).sort((a, b) => a.tick - b.tick);
   play.i = 0; play.t0 = AC.currentTime + 0.12;
   play.bus = AC.createGain(); play.bus.connect(master);
   const anySolo = score.parts.some(p => p.solo);
   play.gains = score.parts.map(p => { const g = AC.createGain(); g.gain.value = (p.mute || (anySolo && !p.solo)) ? 0 : p.volume; g.connect(play.bus); return g; });
+  play.chordGain = AC.createGain(); play.chordGain.gain.value = chordPlay ? 0.55 : 0; play.chordGain.connect(play.bus);
   const lastI = info[info.length-1];
   play.end = play.evs.reduce((mx, n) => Math.max(mx, n.tick + n.dur), lastI ? lastI.start + lastI.cap : 0);
   play.on = true; $('bPlay').textContent = '❚❚'; $('bPlay').setAttribute('aria-label','Pausa');
@@ -1838,7 +1955,8 @@ function schedule(){
   while(play.i < play.evs.length){
     const n = play.evs[play.i], t = play.t0 + (n.tick - play.tick0) * ts;
     if(t > ahead) break;
-    soundFor(score.parts[n.pi], n, Math.max(t, AC.currentTime), n.dur * ts, play.gains[n.pi]);
+    if(n.pi < 0) soundFor(CHORD_PART, n, Math.max(t, AC.currentTime), n.dur * ts, play.chordGain);
+    else soundFor(score.parts[n.pi], n, Math.max(t, AC.currentTime), n.dur * ts, play.gains[n.pi]);
     play.i++;
   }
   if(AC.currentTime > play.t0 + (play.end - play.tick0) * ts + 0.3) stopPlayback();
@@ -2114,10 +2232,10 @@ function openExport(){
   openSheet('Exportar', body => {
     if(!score.parts.length){ body.appendChild(el('p', { cls:'note', text:'Agrega instrumentos primero.' })); return; }
     const base = safeName(score.title);
-    body.appendChild(el('p', { cls:'note', text:'MusicXML y MIDI se descargan dentro de un .zip; en la app Archivos del iPad tócalo para descomprimir. El MusicXML abre en MuseScore, Dorico, Sibelius y Finale; el MIDI, directo en Nuendo.' }));
+    body.appendChild(el('p', { cls:'note', text:'El score completo sale como .mxl (MusicXML comprimido): ábrelo directo en MuseScore, Dorico, Sibelius o Finale, sin descomprimir. Las partichelas y el MIDI se descargan en .zip; en la app Archivos del iPad tócalo para descomprimir. El MIDI va directo a Nuendo.' }));
     const ex = el('div', { cls:'exp' });
     const bPdf = el('button', { cls:'btn primary', text:'PDF' }); bPdf.onclick = () => withBusy(bPdf, async () => saveFile(base + ' - Score.pdf', await buildPDF(score.parts.map((_,i)=>i), false)));
-    const bXml = el('button', { cls:'btn', text:'MusicXML' }); bXml.onclick = () => withBusy(bXml, async () => saveFile(base + ' - MusicXML.zip', makeZip([{ name: base + '.musicxml', data: scoreToMusicXML(score) }])));
+    const bXml = el('button', { cls:'btn', text:'MusicXML (.mxl)' }); bXml.onclick = () => withBusy(bXml, async () => saveFile(base + '.mxl', makeMXL(scoreToMusicXML(score), safeName(base))));
     const bMid = el('button', { cls:'btn', text:'MIDI' }); bMid.onclick = () => withBusy(bMid, async () => saveFile(base + ' - MIDI.zip', makeZip([{ name: base + '.mid', data: scoreToMidi(score) }])));
     ex.appendChild(el('div', { cls:'exp-row' }, el('span', { cls:'nm', text:'Score completo' + (score.concert ? ' (tono real)' : ' (transpuesto)') }), bPdf, bXml, bMid));
     ex.appendChild(el('h3', { cls:'lbl', text:'Partichelas', style:'margin:8px 0 0' }));
@@ -2197,13 +2315,27 @@ function durFromTicks(t){ let best = ['q', 0], bd = 1e9; DUR_LIST.forEach(d => [
 function clefFromXML(sign, line, oct){ if(sign === 'F') return 'bass'; if(sign === 'C') return +line === 4 ? 'tenor' : 'alto'; if(sign === 'G' && +oct === -1) return 'treble8vb'; return 'treble'; }
 const ACC_CH = a => a < 0 ? 'b'.repeat(-a) : '#'.repeat(a);
 const KIND_TXT = { major:'', minor:'m', augmented:'aug', diminished:'dim', dominant:'7', 'major-seventh':'maj7', 'minor-seventh':'m7', 'diminished-seventh':'dim7', 'augmented-seventh':'aug7', 'half-diminished':'m7b5', 'major-minor':'m(maj7)', 'major-sixth':'6', 'minor-sixth':'m6', 'dominant-ninth':'9', 'major-ninth':'maj9', 'minor-ninth':'m9', 'dominant-11th':'11', 'major-11th':'maj11', 'minor-11th':'m11', 'dominant-13th':'13', 'major-13th':'maj13', 'minor-13th':'m13', 'suspended-second':'sus2', 'suspended-fourth':'sus4', power:'5' };
+function chordFromDegrees(kind, degs){
+  let t = KIND_TXT[kind] ?? '';
+  const has = (v, a) => degs.some(d => d[0] === v && d[1] === a && d[2] === 'add');
+  let rest = degs;
+  if(kind === 'suspended-fourth' && has(7, -1)){
+    if(has(9, 0) && has(13, 0)){ t = '13sus4'; rest = degs.filter(d => ![7, 9, 13].includes(d[0])); }
+    else if(has(9, 0)){ t = '9sus4'; rest = degs.filter(d => ![7, 9].includes(d[0])); }
+    else { t = '7sus4'; rest = degs.filter(d => d[0] !== 7); }
+  } else if(kind === 'major-sixth' && has(9, 0)){ t = '6/9'; rest = degs.filter(d => d[0] !== 9); }
+  else if(kind === 'minor-sixth' && has(9, 0)){ t = 'm6/9'; rest = degs.filter(d => d[0] !== 9); }
+  const extra = rest.map(d => d[2] === 'subtract' ? 'no' + d[0] : (d[2] === 'add' && !d[1] ? 'add' + d[0] : (d[1] < 0 ? 'b' : d[1] > 0 ? '#' : '') + d[0]));
+  if(extra.length){ if(t === '' && extra.length === 1 && /^add/.test(extra[0])) t = extra[0]; else t += '(' + extra.join(',') + ')'; }
+  return t;
+}
 function parseMusicXML(text, fallbackTitle){
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   if(doc.getElementsByTagName('parsererror').length) throw new Error('El archivo MusicXML no es válido');
   const root = doc.documentElement;
   if(root.localName === 'score-timewise') throw new Error('Este MusicXML es “timewise”; expórtalo como partwise');
   if(root.localName !== 'score-partwise') throw new Error('No reconozco este archivo como MusicXML');
-  const sc = newScore({ measures: 0 }); sc.attrs = {};
+  const sc = newScore({ measures: 0 }); sc.attrs = {}; sc.marks = {};
   const q = sel => { const e = root.querySelector(sel); return e ? e.textContent.trim() : ''; };
   sc.title = q('work > work-title') || q('movement-title');
   sc.composer = (root.querySelector('identification > creator[type="composer"]') || { textContent:'' }).textContent.trim();
@@ -2242,7 +2374,8 @@ function parseMusicXML(text, fallbackTitle){
         } else if(nm === 'harmony'){
           const st = Math.min(nSt, +(xt(c, 'staff') || 1)) - 1; const r = xch(c, 'root');
           if(r){ const k = xch(c, 'kind'); let txt = xt(r, 'root-step') + ACC_CH(+(xt(r, 'root-alter') || 0));
-            txt += k ? (k.getAttribute('text') != null ? k.getAttribute('text') : (KIND_TXT[k.textContent.trim()] ?? '')) : '';
+            const ktx = k && k.getAttribute('text'); const degs = xchs(c, 'degree').map(d => [+xt(d, 'degree-value'), +(xt(d, 'degree-alter') || 0), xt(d, 'degree-type') || 'add']);
+            txt += ktx ? ktx : chordFromDegrees(k ? k.textContent.trim() : 'major', degs);
             const bs = xch(c, 'bass'); if(bs) txt += '/' + xt(bs, 'bass-step') + ACC_CH(+(xt(bs, 'bass-alter') || 0));
             pend[st].ch = txt; }
         } else if(nm === 'direction'){
@@ -2250,7 +2383,8 @@ function parseMusicXML(text, fallbackTitle){
           xchs(c, 'direction-type').forEach(dt => {
             const dy = xch(dt, 'dynamics'); if(dy && dy.children[0] && DYNS.includes(dy.children[0].localName)) pend[st].dyn = dy.children[0].localName;
             const w = xch(dt, 'wedge'); if(w){ const ty = w.getAttribute('type'); if(ty === 'crescendo' || ty === 'diminuendo') pend[st].hp = ty === 'crescendo' ? 'cresc' : 'dim'; else if(ty === 'stop'){ if(lastEv[st]) lastEv[st]._hpe = 1; else pend[st].hpe = 1; } }
-            const wd = xt(dt, 'words'); if(wd){ if(/^pizz/i.test(wd)) pend[st].tech = 'pizz'; else if(/^arco/i.test(wd)) pend[st].tech = 'arco'; }
+            const wd = xt(dt, 'words'); if(wd){ if(/^pizz/i.test(wd)) pend[st].tech = 'pizz'; else if(/^arco/i.test(wd)) pend[st].tech = 'arco'; else pend[st].tx = (pend[st].tx ? pend[st].tx + ' · ' : '') + wd.slice(0, 80); }
+            const rh = xt(dt, 'rehearsal'); if(rh && !(sc.marks && sc.marks[mi])){ sc.marks = sc.marks || {}; sc.marks[mi] = rh.slice(0, 40); }
             const mt = xch(dt, 'metronome'); if(mt && !tempoSet && xt(mt, 'per-minute')){ const bu = xt(mt, 'beat-unit'), pm = parseFloat(xt(mt, 'per-minute')); const f = { half:2, quarter:1, eighth:0.5 }[bu] || 1; if(pm){ sc.tempo = Math.round(pm * f * (xch(mt, 'beat-unit-dot') ? 1.5 : 1)); tempoSet = true; } }
           });
           const snd = xch(c, 'sound'); if(snd && snd.getAttribute('tempo') && !tempoSet){ sc.tempo = Math.round(+snd.getAttribute('tempo')); tempoSet = true; }
@@ -2280,10 +2414,12 @@ function parseMusicXML(text, fallbackTitle){
           if(nots){
             xchs(nots, 'slur').forEach(sl => { const t = sl.getAttribute('type'); if(t === 'start') ev._sl = 1; else if(t === 'stop') ev._sle = 1; });
             const ar = xch(nots, 'articulations'); if(ar){ if(xch(ar, 'staccato') || xch(ar, 'staccatissimo')) ev.art.push('a.'); if(xch(ar, 'accent') || xch(ar, 'strong-accent')) ev.art.push('a>'); if(xch(ar, 'tenuto')) ev.art.push('a-'); }
+            if(xch(nots, 'fermata')) ev.art.push('a@a');
+            const orn = xch(nots, 'ornaments'), trm = orn && xch(orn, 'tremolo'); if(trm && (trm.getAttribute('type') || 'single') === 'single') ev.trem = Math.min(3, +trm.textContent.trim() || 3);
           }
           if(!ev.r) xchs(c, 'lyric').forEach(ly => { if(ly.getAttribute('name') === 'tab') return; const num = ly.getAttribute('number') || '1'; if(!(num in verseMap)) verseMap[num] = Object.keys(verseMap).length; const v = verseMap[num]; if(v > 3) return;
             let tx = xchs(ly, 'text').map(t => t.textContent).join('').trim(); const sy = xt(ly, 'syllabic'); if((sy === 'begin' || sy === 'middle') && tx) tx += '-'; while(ev.ly.length <= v) ev.ly.push(''); ev.ly[v] = tx; });
-          const P = pend[st]; if(P.ch) ev.ch = P.ch; if(P.dyn) ev.dyn = P.dyn; if(P.tech) ev.tech = P.tech; if(P.hp) ev._hp = P.hp; if(P.hpe) ev._hpe = 1; pend[st] = {};
+          const P = pend[st]; if(P.ch) ev.ch = P.ch; if(P.tx) ev.tx = P.tx; if(P.dyn) ev.dyn = P.dyn; if(P.tech) ev.tech = P.tech; if(P.hp) ev._hp = P.hp; if(P.hpe) ev._hpe = 1; pend[st] = {};
           sortPitches(ev); lists[st].push(ev); lastEv[st] = ev;
         }
       }
@@ -2469,6 +2605,256 @@ function appendOMRPage(sc, data, meta){
   return added;
 }
 function ensureMeasuresOn(sc, n){ sc.parts.forEach(p => p.staves.forEach(st => { while(st.measures.length < n) st.measures.push([]); })); sc.measures = Math.max(sc.measures, n); }
+/* ===================== ARREGLISTA (con Claude) ===================== */
+const GENRES = {
+  bolero: { name:'Bolero', tempo:78,
+    style:'Bolero (Mexican/Cuban romantic bolero). Feel: straight 4/4, relaxed. Bass plays the bolero pattern (beat 1, the "and" of 2, beat 3), root and fifth, with chromatic approach notes into chord changes. Rhythm guitar or keys: bolero comping (arpeggiated or the classic bolero rasgueo, chords on 1&, 2, 3&, 4). Requinto/lead guitar or a melodic instrument plays short fills only where the melody rests (ends of phrases), in thirds/sixths, with chromatic runs. Strings/winds: sustained pads, countermelodies in thirds below the melody. Harmony: rich but consonant: maj7, m7, 9ths, 6/9, secondary dominants (V/ii, V/vi, V/V), ii–V into each target, diminished passing chords, minor iv borrowed, backdoor bVII7. Intro typically 4 bars over a ii–V or turnaround; ending with a ritardando cadence.',
+    preset:{ gtr_nylon:2, cbass:1 } },
+  mariachi: { name:'Mariachi', tempo:120,
+    style:'Mariachi (ranchera / son / bolero ranchero). Use the meter of the melody: in 3/4 play vals ranchero (guitarrón on beat 1, vihuela and guitar strum on 2 and 3); in 6/8 son jalisciense with hemiola (3/4 vs 6/8); in 2/4 or 4/4 polka/ranchera or bolero ranchero. Guitarrón (bass): root–fifth, with scale runs between chords. Vihuela/guitar: constant rhythmic armonía (rasgueo), no melody. Violins: play the melody or counter-lines in unison or in thirds/sixths as a section, sweeping fills, trills on long notes. Trumpets: in thirds, answering phrases, fanfares in the intro and between verses (adornos), unison or thirds with the violins on big moments. Harp (if present): arpeggios and bass. Harmony: traditional and functional: I–IV–V7, secondary dominants (V7/IV, V7/V, V7/ii), ii–V in cadences, few extensions (6ths and 7ths, no jazz clusters). Typical intro: 4–8 bars of trumpets and violins (introducción) and a classic ending (I–V7–I "tan-tan").',
+    preset:{ violin:3, trumpet:2, gtr_steel:1, cbass:1 } },
+  cumbia: { name:'Cumbia', tempo:96,
+    style:'Cumbia (Colombian/Mexican). Feel: 2/4 or 4/4 cut-time groove. Bass: tumbao on 1 and 3 with pickups on the "and" (root–fifth, octave jumps), very steady. Guitar/keys: chords on the off-beats (contratiempo, the "and" of each beat), short and percussive; piano can play montuno-like riffs. Accordion/flute/sax/trumpet: melodic riffs (guías) between vocal phrases, intros and mambos with catchy repeated motifs, often in thirds. Harmony: simple and bright: I–IV–V7 in major, i–iv–V7 in minor, occasional bVII and secondary dominants; triads and 7ths, no dense extensions. Intro with a riff that returns between sections.',
+    preset:{ ebass:1, gtr_elec:1, piano:1, flute:1, asax:1, trumpet:1 } },
+  balada: { name:'Balada', tempo:70,
+    style:'Balada romántica (Latin pop ballad). Feel: 4/4, slow, building. Piano: arpeggiated 8ths or broken chords, block chords on climaxes. Strings: long pads in the first verse, rising lines and countermelodies in choruses, octave unisons in the climax. Bass: whole/half notes on roots with descending stepwise bass lines (slash chords). Harmony: add9, sus2/sus4, maj7, slash chords (I–V/VII–vi–I/V), borrowed iv and bVI–bVII, a key lift (half or whole step) allowed only if the user asks. Dynamics: start p, grow to ff in the final chorus, end soft.',
+    preset:{ piano:1, violin:2, viola:1, cello:1, ebass:1 } },
+  jazz: { name:'Jazz', tempo:120,
+    style:'Jazz (swing / ballad depending on the tempo). Swing 8ths. Bass: walking quarter notes with chromatic approaches (half-note two-feel in the first chorus is fine). Piano/guitar: comping with rootless voicings (3-7-9-13 / 7-3-13-9), syncopated (Charleston rhythm, anticipations). Horns: sectional backgrounds (pads and riffs) behind the melody, soli or shout chorus in harmony (drop-2, 4-way close), hits on the "and" of 4. Harmony: ii–V–I everywhere, tritone substitutions, secondary dominants, extensions and alterations (9, 11, 13, b9, #11) used tastefully, turnarounds (iii–VI7–ii–V) at section ends. Intro over a turnaround and a tag ending (iii–VI–ii–V repeated).',
+    preset:{ piano:1, cbass:1, asax:1, tsax:1, trumpet:1, trombone:1 } },
+  soul: { name:'Soul', tempo:88,
+    style:'Soul / neo-soul. Feel: 4/4, laid-back, 16th-note subdivision. Bass: syncopated 16th grooves, ghost notes, slides into chords. Electric piano/organ: lush voicings (maj9, m9, m11, 13, 9sus4), syncopated comping, organ pads. Guitar: chops on 2 and 4, double stops, short fills. Horns: stabs, pads in close harmony, unison riffs, call and response with the melody. Harmony: extended and colorful but not dissonant: ii–V, IV–iii–ii–I motion, backdoor (iv–bVII7–I), secondary dominants, chromatic planing of maj7/m9 chords, deceptive cadences.',
+    preset:{ epiano:1, organ:1, ebass:1, gtr_elec:1, trumpet:1, tsax:1, trombone:1 } }
+};
+const CHORD_Q = 'maj7 maj9 maj13 6 6/9 add9 m m7 m9 m11 m6 m(maj7) 7 9 11 13 7sus4 9sus4 13sus4 sus4 sus2 7(b9) 7(#9) 7(b13) 7(#11) 9(#11) 13(b9) maj7(#11) m7b5 dim dim7 aug';
+const AR_MAXN = { marimba:4, vibes:4, xylo:2, glock:2, gtr_nylon:6, gtr_steel:6, gtr_elec:6, uke:4, harp:8, piano:10, epiano:10, organ:10, harpsi:10, celesta:8 };
+const tonicStep = f => mod(4 * f, 7), tonicPc = f => mod(7 * f, 12);
+function keyShift(f0, f1){
+  let semis = mod(tonicPc(f1) - tonicPc(f0), 12); if(semis > 6) semis -= 12;
+  let steps = mod(tonicStep(f1) - tonicStep(f0), 7); if(semis < 0 && steps > 0) steps -= 7; if(semis > 0 && steps < 0) steps += 7; if(semis === 0) steps = 0;
+  return [steps, semis];
+}
+const pName2 = p => STEP_NAMES[p.s] + (ACC_STR[p.a] || '') + p.o;
+const arNoteName = m => pName2(spellMidi(m, 0));
+function evToken(e){
+  const dur = e.d + (e.dot ? '.' : '') + (e.tu ? 't' : '') + (e.tie && !e.r ? '~' : '');
+  const ch = e.ch ? '{' + e.ch + '}' : '';
+  if(e.r || !e.p.length) return ch + 'r:' + dur;
+  return ch + (e.p.length > 1 ? '[' + e.p.map(pName2).join(' ') + ']' : pName2(e.p[0])) + ':' + dur;
+}
+function parseChordAt(s){
+  const m = /^\s*([A-G](?:#|b)?[^@\s]*)\s*@\s*([\d.]+)\s*$/.exec(String(s)); if(m) return [m[1], Math.max(1, +m[2] || 1)];
+  const t = String(s).trim(); return /^[A-G]/.test(t) ? [t, 1] : null;
+}
+function evStarts(list){ let t = 0; return list.map(e => { const s = t; t += evTicks(e); return s; }); }
+function placeChords(list, chords, sc, mi){
+  const I = attrAt(sc, mi), beat = 192 / I.den;
+  const marks = chords.map(c => [c[0], Math.min(I.cap - 1, (c[1] - 1) * beat)]).sort((a, b) => a[1] - b[1]);
+  if(!marks.length) return list;
+  if(!list.length){
+    const out = []; const pts = marks.map(m => m[1]); if(pts[0] > 0) pts.unshift(0);
+    pts.forEach((a, i) => { const b = i + 1 < pts.length ? pts[i + 1] : I.cap;
+      padRests(a, b, I.num, I.den).forEach((r, k) => { const ev = mkEv(r.d, r.dot, null); if(k === 0){ const c = marks.find(m => m[1] === a); if(c) ev.ch = c[0]; } out.push(ev); }); });
+    return out;
+  }
+  const st = evStarts(list);
+  marks.forEach(([sym, t]) => {
+    let i = st.findIndex(s => Math.abs(s - t) < 0.5);
+    if(i < 0) i = st.findIndex(s => s > t);
+    if(i < 0){ i = st.length - 1; while(i > 0 && st[i] > t) i--; }
+    if(i >= 0 && !list[i].ch) list[i].ch = sym; else if(i >= 0 && list[i].ch !== sym && i + 1 < list.length && !list[i + 1].ch) list[i + 1].ch = sym;
+  });
+  return list;
+}
+function fitMeasure(list, cap, inst, maxN){
+  const out = []; let t = 0;
+  for(const e of list){ const d = evTicks(e); if(t + d > cap + 0.01) break; out.push(e); t += d; }
+  if(out.length === 1 && out[0].r && list.length === 1 && evTicks(list[0]) > cap + 0.01) return [];
+  out.forEach(e => {
+    if(e.r) return;
+    e.p.forEach(p => { let g = 0; while(pMidi(p) < inst.range[0] && g++ < 6) p.o++; g = 0; while(pMidi(p) > inst.range[1] && g++ < 6) p.o--; });
+    const seen = new Set(); e.p = e.p.filter(p => { const m = pMidi(p); if(seen.has(m)) return false; seen.add(m); return true; });
+    sortPitches(e); if(maxN && e.p.length > maxN) e.p = e.p.slice(e.p.length - maxN);
+  });
+  return out;
+}
+const AR_TOKENS = 'Measure string: space-separated events in CONCERT pitch (as it sounds). Note: letter + explicit accidental + octave (C4 = middle C; F#4, Bb3), then ":" and duration w h q 8 16 32, "." for dotted, "~" to tie into the next note, "t" on each note of a triplet (C4:8t D4:8t E4:8t). Chord: [C4 E4 G4]:h. Rest: r:q. A silent measure: "r:w" (any meter). Dynamics: <mf> right before a note. Each measure must add up EXACTLY to the time signature.';
+function arPlanPrompt(o){
+  return [
+    'You are a top professional arranger and orchestrator. Genre: ' + GENRES[o.genre].name + '.',
+    'Genre style guide: ' + GENRES[o.genre].style,
+    'The song: time signature ' + o.num + '/' + o.den + ', key ' + KEY_ES[o.f1] + ' (fifths ' + o.f1 + '), ' + o.melody.length + ' measures of melody. Melody (concert pitch, already in the target key; existing chord symbols in {braces} are only a hint, you may reharmonize):',
+    o.melody.map((b, i) => 'm' + (i + 1) + ': ' + b).join('\n'),
+    'Instrumentation of the arrangement: ' + o.instList + '.',
+    o.notes ? 'Arranger instructions from the user (follow them): ' + o.notes : '',
+    'TASK: decide the harmony and the form. Harmonize every melody measure in the style of the genre: tasteful, idiomatic, consonant with the melody notes (no clashes against long melody notes). Propose an intro (0–8 bars) and a coda (0–8 bars) with their chords, and rehearsal marks.',
+    'Chord symbol syntax: root A–G with optional # or b, then a quality from: ' + CHORD_Q + ' (or nothing for a major triad), optional /bass (e.g. A/C#). Each measure is a list of 1–4 chords, each with its starting beat: "F#m9@1", "B9@3" (beats can be 1, 1.5, 2, 2.5, 3…).',
+    'Reply with ONLY one JSON object: {"tempo":78,"summary":"3–5 sentences IN SPANISH explaining the harmonic and formal choices to a professional producer","intro":[["Dmaj9@1"],["Bm9@1","E13@3"]],"song":[["Amaj9@1"],["G#m7b5@1","C#7@3"], ... exactly ' + o.melody.length + ' entries],"coda":[["Dmaj9@1"],["A6/9@1"]],"marks":[{"bar":1,"text":"Intro"},{"bar":5,"text":"A"}]}',
+    '"bar" numbers count from the first intro bar (bar 1 = first bar of the final score, the melody starts at bar ' + '(intro length + 1)' + ').'
+  ].filter(Boolean).join('\n');
+}
+function arChunkPrompt(o, from, to){
+  const lines = [];
+  for(let b = from; b <= to; b++) lines.push('bar ' + (b + 1) + ' (' + (b < o.introN ? 'intro' : b >= o.introN + o.melody.length ? 'coda' : 'song') + '): chords ' + (o.chords[b].map(c => c[0] + '@' + c[1]).join(' ') || '(keep previous)') + ' | melody: ' + (o.melBars[b] || 'r:w'));
+  return [
+    'You are a top professional arranger writing a complete, idiomatic and playable ' + GENRES[o.genre].name + ' arrangement, bar by bar.',
+    'Genre style guide: ' + GENRES[o.genre].style,
+    'Time signature ' + o.num + '/' + o.den + ', key ' + KEY_ES[o.f1] + ', tempo ' + o.tempo + '. The melody is played by "' + o.melName + '" (already written, do NOT write it); make room for it: fills only where it rests, accompaniment registers below it.',
+    o.notes ? 'Arranger instructions from the user (follow them): ' + o.notes : '',
+    'Instruments to write (id: name, concert range, staves, rules):',
+    o.parts.map(p => p.id + ': ' + p.name + ', range ' + arNoteName(p.range[0]) + '–' + arNoteName(p.range[1]) + ', ' + p.staves + ' staff' + (p.staves > 1 ? 's (upper staff = right hand, lower staff = left hand)' : '') + (p.maxN ? ', at most ' + p.maxN + ' simultaneous notes' + (p.key === 'marimba' || p.key === 'vibes' ? ' in total across both staves (4 mallets: 2 per hand); when one hand plays the bass, the other plays 2 notes' : '') : ', single notes only (monophonic)')).join('\n'),
+    'Bars to write now (numbering of the final score):', lines.join('\n'),
+    o.prev ? 'What you wrote in the previous bar, for continuity: ' + o.prev : '',
+    AR_TOKENS,
+    'Give each instrument a clear role for the genre (bass, comping, pads, counter-melody, fills, hits). Use rehearsal-friendly, readable rhythms. Intro and coda bars have no melody: there the arrangement carries the music.',
+    'Reply with ONLY one JSON object: {"parts":{"' + o.parts[0].id + '":[["bar ' + (from + 1) + ' tokens", "..."]' + (o.parts[0].staves > 1 ? ',["lower staff bar ' + (from + 1) + '", "..."]' : '') + '], ...}} — for every instrument id, one array per staff, each with exactly ' + (to - from + 1) + ' measure strings.'
+  ].filter(Boolean).join('\n');
+}
+async function arAsk(prompt, ctrl){
+  return await caps.sample.json(prompt, { modelTier: 'complex', signal: ctrl.signal, cache: false });
+}
+function openArranger(){
+  openSheet('Arreglista', body => {
+    if(!score || !score.parts.length){ body.appendChild(el('p', { cls:'note', text:'Primero abre o importa la partitura con la melodía (Importar acepta MusicXML, MuseScore, fotos y PDF).' })); return; }
+    const st = { genre:'bolero', mode:'harm', counts:{} };
+    body.appendChild(el('p', { cls:'note', text:'El arreglo se crea como una partitura nueva; la original no se toca. Toma la melodía del instrumento que elijas y la acomoda en la tonalidad que pidas.' }));
+    // Género
+    const gRow = el('div', { cls:'row ar-wrap' });
+    Object.entries(GENRES).forEach(([k, g]) => { const b = el('button', { cls:'btn', 'data-g2': k, text: g.name }); b.onclick = () => { st.genre = k; tempoIn.value = g.tempo; draw(); }; gRow.appendChild(b); });
+    body.append(el('h3', { cls:'lbl', text:'Género', style:'margin:0' }), gRow);
+    // Qué decide la IA
+    const mRow = el('div', { cls:'ar-modes' });
+    const modes = [['harm', 'Armonía y forma', 'Claude rearmoniza, propone intro, coda y marcas de ensayo. Pone los cifrados sobre la melodía y te deja los pentagramas de los instrumentos vacíos para que tú escribas.'],
+                   ['full', 'Arreglo completo editable', 'Claude decide la armonía y la forma y además escribe todas las partes, compás por compás. Todo queda editable en la app.']];
+    modes.forEach(([k, t, d]) => { const b = el('button', { cls:'ar-mode', 'data-m2': k }, el('b', { text: t }), el('span', { text: d })); b.onclick = () => { st.mode = k; draw(); }; mRow.appendChild(b); });
+    body.append(el('h3', { cls:'lbl', text:'Qué decide la IA', style:'margin:0' }), mRow);
+    // Melodía, tonalidad, tempo
+    const melSel = el('select', { id:'arMel', cls:'chord-in', style:'width:auto' });
+    score.parts.forEach((p, i) => melSel.appendChild(el('option', { value: i, text: p.name })));
+    const hi = score.parts.findIndex(p => INST[p.inst] && INST[p.inst].harm); melSel.value = String(hi >= 0 ? hi : 0);
+    const f0 = attrAt(score, 0).fifths;
+    const keySel = keySelect('arKey', f0); keySel.className = 'chord-in'; keySel.style.width = 'auto';
+    const tempoIn = el('input', { id:'arTempo', type:'number', min:30, max:260, value: GENRES.bolero.tempo, cls:'chord-in', style:'width:84px' });
+    body.append(el('div', { cls:'grid2' },
+      el('label', { cls:'ar-f' }, el('span', { cls:'lbl', text:'Melodía en' }), melSel),
+      el('label', { cls:'ar-f' }, el('span', { cls:'lbl', text:'Tonalidad del arreglo' }), keySel),
+      el('label', { cls:'ar-f' }, el('span', { cls:'lbl', text:'Tempo (♩)' }), tempoIn)));
+    // Orquestación
+    const preset = el('button', { cls:'btn', text:'Dotación típica del género' });
+    const clr = el('button', { cls:'btn ghost', text:'Quitar todos' });
+    const instBox = el('div', { cls:'ar-inst' });
+    preset.onclick = () => { st.counts = Object.assign({}, GENRES[st.genre].preset); draw(); };
+    clr.onclick = () => { st.counts = {}; draw(); };
+    CATS.forEach(([cat, list]) => {
+      const grp = el('div', { cls:'ar-cat' }, el('div', { cls:'lbl', text: cat }));
+      list.forEach(r => {
+        const k = r[0]; const n = el('span', { cls:'ar-n' });
+        const minus = el('button', { cls:'btn', text:'−', 'aria-label':'Quitar ' + r[1] }); const plus = el('button', { cls:'btn', text:'+', 'aria-label':'Agregar ' + r[1] });
+        minus.onclick = () => { st.counts[k] = Math.max(0, (st.counts[k] || 0) - 1); draw(); };
+        plus.onclick = () => { st.counts[k] = Math.min(6, (st.counts[k] || 0) + 1); draw(); };
+        const row = el('div', { cls:'ar-row', 'data-k': k }, el('span', { cls:'ar-nm', text: r[1] }), minus, n, plus);
+        grp.appendChild(row);
+      });
+      instBox.appendChild(grp);
+    });
+    body.append(el('h3', { cls:'lbl', text:'Orquestación', style:'margin:0' }), el('p', { cls:'note', text:'Elige los instrumentos y cuántos de cada uno. La melodía va aparte, en su propio instrumento. La app todavía no tiene batería ni percusión sin afinación.' }), el('div', { cls:'grp' }, preset, clr), instBox);
+    const notes = el('textarea', { id:'arNotes', cls:'ar-notes', rows:3, placeholder:'Indicaciones opcionales: “intro de 8 compases con trompetas”, “obligados al final de cada frase”, “voicings de 4 notas en la marimba”, “sin modular”…' });
+    body.append(el('h3', { cls:'lbl', text:'Indicaciones', style:'margin:0' }), notes);
+    const status = el('p', { cls:'note', style:'font-weight:600;color:var(--ink)', 'aria-live':'polite' });
+    const go = el('button', { cls:'btn primary', text:'Crear arreglo' });
+    const cancel = el('button', { cls:'btn', text:'Cancelar', hidden:'' });
+    body.append(el('div', { cls:'grp' }, go, cancel), status);
+    function draw(){
+      body.querySelectorAll('[data-g2]').forEach(b => b.classList.toggle('on', b.dataset.g2 === st.genre));
+      body.querySelectorAll('[data-m2]').forEach(b => b.classList.toggle('on', b.dataset.m2 === st.mode));
+      body.querySelectorAll('.ar-row').forEach(r => { const c = st.counts[r.dataset.k] || 0; r.querySelector('.ar-n').textContent = String(c); r.classList.toggle('on', c > 0); });
+      const tot = Object.values(st.counts).reduce((a, b) => a + b, 0);
+      go.textContent = st.mode === 'full' ? 'Crear arreglo completo' + (tot ? ' (' + tot + ' partes)' : '') : 'Crear armonía y forma';
+    }
+    draw();
+    if(!caps.sample){ go.disabled = true; status.textContent = 'El Arreglista funciona al abrir esta página en claude.ai con tu cuenta.'; return; }
+    let ctrl = null;
+    cancel.onclick = () => { if(ctrl) ctrl.abort(); };
+    go.onclick = async () => {
+      const tot = Object.values(st.counts).reduce((a, b) => a + b, 0);
+      if(st.mode === 'full' && !tot){ status.textContent = 'Elige al menos un instrumento para el arreglo completo.'; return; }
+      go.disabled = true; cancel.hidden = false; ctrl = new AbortController();
+      const setS = t => status.textContent = t;
+      try { const res = await buildArrangement(st, { melPi: +melSel.value, f1: +keySel.value, tempo: Math.max(30, Math.min(260, +tempoIn.value || GENRES[st.genre].tempo)), notes: notes.value.trim() }, ctrl, setS);
+        saveToLibrary(true); loadScore(res.sc); setMode('select');
+        openSheet('Arreglo listo', b2 => {
+          b2.appendChild(el('p', { text: res.summary || 'Listo.' }));
+          b2.appendChild(el('p', { cls:'note', text: res.sc.title + ' · ' + res.sc.parts.length + ' instrumentos · ' + res.sc.measures + ' compases. Revísalo y edítalo como cualquier partitura; la original sigue en Partituras.' }));
+          b2.appendChild(el('button', { cls:'btn primary', text:'Ver el arreglo', onclick: closeSheet }));
+        });
+      } catch(e){
+        const c = e && e.code;
+        setS(c === 'cancelled' || (e && e.name === 'AbortError') ? 'Cancelado.' : c === 'not_granted' ? 'Necesitas permitir que la página use Claude.' : c === 'rate_limited' ? 'Llegaste al límite de uso por ahora; intenta más tarde.' : 'No se pudo crear el arreglo: ' + ((e && e.message) || e));
+      } finally { go.disabled = false; cancel.hidden = true; ctrl = null; }
+    };
+  });
+}
+async function buildArrangement(st, o, ctrl, setS){
+  const src = score, srcPart = src.parts[o.melPi];
+  const f0 = attrAt(src, 0).fifths, [steps, semis] = keyShift(f0, o.f1);
+  const N0 = src.measures, num = src.num, den = src.den;
+  const melLists = srcPart.staves[0].measures.map(l => l.map(e => { const c = cloneJ(e); c.id = newId(); if(!c.r) c.p = c.p.map(p => pTrans(p, steps, semis)); return c; }));
+  const melody = melLists.map(l => l.length ? l.map(evToken).join(' ') : 'r:w');
+  const plist = [];
+  CATS.forEach(([, list]) => list.forEach(r => { const n = st.counts[r[0]] || 0; for(let i = 0; i < n; i++) plist.push(r[0]); }));
+  const instList = [INST[srcPart.inst].name + ' (melody)'].concat(plist.map(k => INST[k].name)).join(', ');
+  setS('Claude está decidiendo la armonía y la forma…');
+  const plan = await arAsk(arPlanPrompt({ genre: st.genre, num, den, f1: o.f1, melody, instList, notes: o.notes }), ctrl);
+  const toCh = a => (Array.isArray(a) ? a : []).map(parseChordAt).filter(Boolean);
+  const intro = (Array.isArray(plan.intro) ? plan.intro : []).slice(0, 8).map(toCh);
+  const coda = (Array.isArray(plan.coda) ? plan.coda : []).slice(0, 8).map(toCh);
+  const songCh = Array.from({ length: N0 }, (_, i) => toCh((plan.song || [])[i]));
+  const introN = intro.length, N = introN + N0 + coda.length;
+  const chords = [...intro, ...songCh, ...coda];
+  const tempo = st.mode === 'full' ? o.tempo : (o.tempo || Math.round(+plan.tempo) || GENRES[st.genre].tempo);
+  const sc = newScore({ title: (src.title || 'Arreglo') + ' – ' + GENRES[st.genre].name, composer: src.composer, tempo, fifths: o.f1, num, den, measures: N });
+  Object.keys(src.attrs || {}).forEach(k => { const a = src.attrs[k]; const m = +k + introN; if(m > 0 && m < N){ const b = {}; if(a.num){ b.num = a.num; b.den = a.den; } if(a.fifths != null) b.fifths = clampFifths(a.fifths + (o.f1 - f0)); setAttr(sc, m, b); } });
+  sc.marks = {}; (Array.isArray(plan.marks) ? plan.marks : []).forEach(mk => { const b = Math.round(+mk.bar) - 1; if(b >= 0 && b < N && mk.text) sc.marks[b] = String(mk.text).slice(0, 40); });
+  const mel = newPart(srcPart.inst, N); mel.name = srcPart.name; mel.abbr = srcPart.abbr; mel.harpKey = srcPart.harpKey; mel.holes = srcPart.holes; mel.showTab = srcPart.showTab;
+  mel.staves = [{ clef: srcPart.staves[0].clef, measures: Array.from({ length: N }, () => []) }];
+  for(let m = 0; m < N; m++){ const src_m = m - introN; const l = src_m >= 0 && src_m < N0 ? melLists[src_m] : []; mel.staves[0].measures[m] = placeChords(l, chords[m], sc, m); }
+  sc.parts.push(mel);
+  const parts = plist.map(k => newPart(k, N)); parts.forEach(p => sc.parts.push(p));
+  numberDuplicates(sc);
+  if(st.mode === 'full' && parts.length){
+    const melBars = mel.staves[0].measures.map(l => l.length ? l.map(evToken).join(' ').replace(/\{[^}]*\}/g, '') : 'r:w');
+    const meta = parts.map((p, i) => ({ id: 'i' + (i + 1), key: p.inst, name: p.name, range: INST[p.inst].range, staves: p.staves.length, maxN: AR_MAXN[p.inst] || 0 }));
+    const CH = Math.max(4, Math.min(8, Math.floor(48 / Math.max(1, parts.length))));
+    let prev = '';
+    for(let a = 0; a < N; a += CH){
+      const b = Math.min(N - 1, a + CH - 1);
+      setS('Escribiendo las partes: compases ' + (a + 1) + '–' + (b + 1) + ' de ' + N + '…');
+      let data = null;
+      for(let tries = 0; tries < 2 && !data; tries++){
+        try { data = await arAsk(arChunkPrompt({ genre: st.genre, num, den, f1: o.f1, tempo, notes: o.notes, melName: mel.name, parts: meta, chords, melBars, introN, melody, prev }, a, b), ctrl); }
+        catch(e){ if((e && (e.code === 'cancelled' || e.name === 'AbortError' || e.code === 'not_granted' || e.code === 'rate_limited')) || tries) throw e; }
+      }
+      const P = (data && data.parts) || {};
+      const last = [];
+      meta.forEach((mt, i) => {
+        const part = parts[i]; const arr = Array.isArray(P[mt.id]) ? P[mt.id] : [];
+        part.staves.forEach((stf, si) => {
+          const bars = Array.isArray(arr[si]) ? arr[si] : (si === 0 && typeof arr[0] === 'string' ? arr : []);
+          for(let m = a; m <= b; m++){
+            const s = bars[m - a]; if(typeof s !== 'string') continue;
+            let list = []; try { list = parseSeq(s.replace(/\|/g, ' '))[0] || []; } catch(_){ list = []; }
+            stf.measures[m] = fitMeasure(list, attrAt(sc, m).cap, INST[part.inst], AR_MAXN[part.inst] || 1);
+          }
+          last.push(mt.id + (part.staves.length > 1 ? '/' + (si + 1) : '') + ': ' + (bars[b - a] || ''));
+        });
+      });
+      prev = last.join(' ; ');
+    }
+    sc.parts.forEach(resolveMarkers);
+  }
+  return { sc: migrateScore(sc), summary: typeof plan.summary === 'string' ? plan.summary : '' };
+}
+
 function openImport(){
   openSheet('Importar partitura', body => {
     const fStatus = el('p', { cls:'note', style:'font-weight:600;color:var(--ink)' });
@@ -2484,7 +2870,7 @@ function openImport(){
       finally { fPick.disabled = false; }
     };
     body.appendChild(el('h3', { cls:'lbl', text:'Archivo de MuseScore o MusicXML', style:'margin:0' }));
-    body.appendChild(el('p', { cls:'note', text:'Abre archivos .mscz y .mscx (MuseScore 3 y 4) y MusicXML (.musicxml, .xml, .mxl) de MuseScore, Sibelius, Dorico o Finale. Se importan notas, acordes, silencios, ligaduras, tresillos, cifrado, letra (hasta 4 versos), dinámicas, reguladores, articulaciones y cambios de compás y armadura. Si un pentagrama tiene varias voces, se toma la primera. Los instrumentos se reconocen por su nombre; puedes cambiarlos en Instrumentos.' }));
+    body.appendChild(el('p', { cls:'note', text:'Abre archivos .mscz y .mscx (MuseScore 3 y 4) y MusicXML (.musicxml, .xml, .mxl) de MuseScore, Sibelius, Dorico o Finale. Se importan notas, acordes, silencios, ligaduras, tresillos, cifrado con extensiones (9sus4, 6/9, 7(b9)…), letra (hasta 4 versos), dinámicas, reguladores, articulaciones, calderones, trémolos/redobles, textos, marcas de ensayo y cambios de compás y armadura. Si un pentagrama tiene varias voces, se toma la primera. Los instrumentos se reconocen por su nombre; puedes cambiarlos en Instrumentos.' }));
     body.append(el('div', { cls:'grp' }, fPick, fInp), fStatus);
     body.appendChild(el('h3', { cls:'lbl', text:'Foto o PDF', style:'margin:8px 0 0' }));
     body.appendChild(el('p', { cls:'note', text:'Sube una foto o un PDF de una partitura y Claude la lee y la convierte en notas que puedes editar aquí mismo. Funciona mejor con partituras impresas, bien iluminadas y derechas. También lee letra, dinámicas, ligados, tresillos y cambios de compás. Revisa siempre el resultado: puede confundir alguna nota, ritmo o alteración.' }));
@@ -2573,6 +2959,7 @@ function renderPalette(){
   document.querySelectorAll('[data-dyn]').forEach(b => b.classList.toggle('on', !!(e && e.dyn === b.dataset.dyn)));
   document.querySelectorAll('[data-span]').forEach(b => { b.classList.toggle('pending', !!(pendingSpan && pendingSpan.t === b.dataset.span)); });
   $('bTech').textContent = e && e.tech ? e.tech + '.' : 'pizz/arco';
+  $('bTrem').textContent = e && e.trem ? 'trém. ' + '/'.repeat(e.trem) : 'trémolo'; $('bTrem').classList.toggle('on', !!(e && e.trem));
   $('tempoLbl').textContent = '♩ = ' + (score ? score.tempo : 96);
   highlightKeys();
 }
@@ -2590,6 +2977,8 @@ function renderStatus(){
     if(shown.tu) t += ' · tresillo';
     if(shown.dyn) t += ' · ' + shown.dyn;
     if(shown.ch) t += ' · ' + shown.ch;
+    if(shown.trem) t += ' · trémolo ' + '/'.repeat(shown.trem);
+    if(shown.tx) t += ' · «' + shown.tx + '»';
     if(shown.ly && shown.ly.length) t += ' · “' + shown.ly.filter(Boolean).join(' / ') + '”';
     s.appendChild(el('span', { text: (mode === 'select' ? 'Selección: ' : 'Última: ') + t }));
   }
@@ -2646,7 +3035,9 @@ function wire(){
   $('bChordMode').onclick = () => { chordMode = !chordMode; renderPalette(); };
   document.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => setAccidental(+b.dataset.acc));
   document.querySelectorAll('[data-art]').forEach(b => b.onclick = () => toggleArt(b.dataset.art));
-  $('bTech').onclick = cycleTech;
+  $('bTech').onclick = cycleTech; $('bTrem').onclick = cycleTrem;
+  $('bTx').onclick = applyText; $('txIn').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); applyText(); } if(e.key === 'Escape') $('txIn').blur(); });
+  $('bMk').onclick = applyMark; $('mkIn').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); applyMark(); } if(e.key === 'Escape') $('mkIn').blur(); });
   $('bUp').onclick = () => shiftSemis(1); $('bDown').onclick = () => shiftSemis(-1);
   $('bOctUp').onclick = () => shiftOct(1); $('bOctDn').onclick = () => shiftOct(-1);
   $('bChord').onclick = applyChord;
@@ -2671,7 +3062,7 @@ function wire(){
   $('bPlay').onclick = () => play.on ? stopPlayback() : startPlayback();
   $('bStop').onclick = () => { stopPlayback(); };
   $('bLib').onclick = openLibrary; $('bNew').onclick = openNew; $('bInst').onclick = openInstruments; $('bProps').onclick = openProps;
-  $('bSounds').onclick = openSounds; $('bImport').onclick = openImport; $('bExport').onclick = openExport; $('bHelp').onclick = openHelp;
+  $('bSounds').onclick = openSounds; $('bImport').onclick = openImport; $('bChordPlay').onclick = () => setChordPlay(!chordPlay); setChordPlay(chordPlay); $('bArr').onclick = openArranger; $('bExport').onclick = openExport; $('bHelp').onclick = openHelp;
   $('sheetClose').onclick = closeSheet; $('sheet').addEventListener('click', e => { if(e.target === $('sheet')) closeSheet(); });
   $('bOctL').onclick = () => { kbdOct = Math.max(1, kbdOct - 1); buildPiano(); };
   $('bOctR').onclick = () => { kbdOct = Math.min(7, kbdOct + 1); buildPiano(); };
